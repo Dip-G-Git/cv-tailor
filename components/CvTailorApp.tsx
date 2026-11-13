@@ -3,7 +3,12 @@
 import { useEffect, useState } from "react";
 import {
   type AppRecord,
+  addCv,
+  deleteActiveCv,
   displayLabel,
+  listCvs,
+  renameCv,
+  switchCv,
   initialSession,
   loadStore,
   newRecord,
@@ -16,7 +21,8 @@ import { describeLayoutChange, resolveLayout, tighteningSteps, withLayout } from
 import { postJson } from "@/lib/client/api";
 import { applyProfileFacts, syncProfileFromCv } from "@/lib/rules";
 import { cvToPlainText, downloadBlob, fileBaseName } from "@/lib/export/format";
-import type { CandidateProfile, TailoredCV } from "@/lib/schemas";
+import type { CandidateProfile, ScoreReport, TailoredCV } from "@/lib/schemas";
+import { ScoreView } from "./ScoreView";
 import { ChatPanel, type ChatMessage } from "./ChatPanel";
 import { Overview } from "./Overview";
 import { CvEditor } from "./CvEditor";
@@ -38,6 +44,7 @@ export function CvTailorApp() {
   const [error, setError] = useState<string | null>(null);
   const [busyText, setBusyText] = useState<string | null>(null);
   const [showLayout, setShowLayout] = useState(false);
+  const [scoring, setScoring] = useState(false);
   /** Real page count of the current CV's PDF export (null while measuring). */
   const [pageCount, setPageCount] = useState<number | null>(null);
 
@@ -163,10 +170,29 @@ export function CvTailorApp() {
       const next: TailoredCV = { ...res.cv, layout: cv?.layout, customSections: cv?.customSections };
       pushVersion(next, { step: 3, warnings: res.warnings, chat: [] });
       void fitToPageLimit(next);
+      void scoreCv(next);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setGenerating(false);
+    }
+  }
+
+  /** Scores the tailored CV against the JD (shown next to the before score). */
+  async function scoreCv(target: TailoredCV | null = cv) {
+    if (!target || !session.jd) return;
+    setScoring(true);
+    try {
+      const res = await postJson<{ report: ScoreReport }>("/api/score", {
+        cv: target,
+        jd: session.jd,
+        jdRaw: session.jdRaw,
+      });
+      update({ scoreAfter: res.report });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setScoring(false);
     }
   }
 
@@ -348,36 +374,49 @@ export function CvTailorApp() {
   const unverified = cv?.experience.flatMap((e) => e.bullets).filter((b) => b.source === "ai_suggested").length ?? 0;
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
-          <h1 className="text-lg font-bold text-slate-900">CV Tailor</h1>
-          <nav className="flex items-center gap-1 text-sm">
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/80 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white">
+              CV
+            </span>
+            <h1 className="text-base font-bold tracking-tight text-slate-900">CV Tailor</h1>
+          </div>
+          <nav className="flex flex-wrap items-center gap-1 text-sm">
             <button
               type="button"
               disabled={busy}
               onClick={() => setStore((st) => ({ ...st, view: "overview" }))}
-              className={`rounded-md px-3 py-1.5 ${
-                store.view === "overview" ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-100 disabled:text-slate-300"
+              className={`rounded-full px-3.5 py-1.5 font-medium transition-colors ${
+                store.view === "overview" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100 disabled:text-slate-300"
               }`}
             >
-              Overview ({store.apps.length})
+              Applications ({store.apps.length})
             </button>
             {store.view === "work" && <span className="mx-1 h-5 w-px bg-slate-200" />}
             {store.view === "work" && STEPS.map((label, i) => {
               const n = (i + 1) as 1 | 2 | 3;
               const enabled = n === 1 || (n === 2 && session.profile.experience.length > 0) || (n === 3 && cv);
+              const done = session.step > n;
               return (
                 <button
                   key={label}
                   type="button"
                   disabled={!enabled}
                   onClick={() => goToStep(n)}
-                  className={`rounded-md px-3 py-1.5 ${
-                    session.step === n ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-100 disabled:text-slate-300"
+                  className={`flex items-center gap-2 rounded-full px-3 py-1.5 font-medium transition-colors ${
+                    session.step === n ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-100 disabled:text-slate-300"
                   }`}
                 >
-                  {n}. {label}
+                  <span
+                    className={`flex h-5 w-5 items-center justify-center rounded-full text-xs ${
+                      session.step === n ? "bg-indigo-600 text-white" : done ? "bg-green-500 text-white" : "bg-slate-200 text-slate-600"
+                    }`}
+                  >
+                    {done ? "✓" : n}
+                  </span>
+                  {label}
                 </button>
               );
             })}
@@ -469,6 +508,9 @@ export function CvTailorApp() {
               onBack={() => update({ step: 1 })}
               onGenerate={generate}
               generating={generating}
+              profile={cleanProfile(session.profile)}
+              scoreBefore={session.scoreBefore}
+              onScoreBefore={(scoreBefore) => update({ scoreBefore })}
             />
           </div>
         )}
@@ -495,6 +537,62 @@ export function CvTailorApp() {
             </aside>
 
             <section className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,.06)]">
+                <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">CV</span>
+                {listCvs(session).map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setSession((s) => switchCv(s, c.id))}
+                    className={`rounded-full px-3 py-1 text-sm font-medium transition-colors ${
+                      c.active ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    }`}
+                  >
+                    {c.name}
+                  </button>
+                ))}
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => {
+                    const name = prompt("Name for the new CV (a copy of this one)?", `CV ${listCvs(session).length + 1}`);
+                    if (name?.trim()) setSession((s) => addCv(s, name.trim(), true));
+                  }}
+                >
+                  + Duplicate
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => {
+                    const name = prompt("Name for the new blank CV (generated from your profile + JD)?", `CV ${listCvs(session).length + 1}`);
+                    if (name?.trim()) setSession((s) => addCv(s, name.trim(), false));
+                  }}
+                >
+                  + New from profile
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => {
+                    const name = prompt("Rename this CV", session.cvName || "CV 1");
+                    if (name?.trim()) setSession((s) => renameCv(s, name.trim()));
+                  }}
+                >
+                  Rename
+                </Button>
+                {listCvs(session).length > 1 && (
+                  <Button
+                    variant="danger"
+                    disabled={busy}
+                    onClick={() => confirm(`Delete "${session.cvName || "CV 1"}"?`) && setSession((s) => deleteActiveCv(s))}
+                  >
+                    Delete
+                  </Button>
+                )}
+              </div>
+
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="secondary"
@@ -572,6 +670,23 @@ export function CvTailorApp() {
                     if (after && after !== before) void fitToPageLimit(next);
                   }}
                 />
+              )}
+
+              {session.jd && (
+                <Card
+                  title="CV score"
+                  actions={
+                    <Button variant="secondary" disabled={scoring} onClick={() => scoreCv()}>
+                      {scoring ? "Scoring…" : session.scoreAfter ? "Re-score" : "Score this CV"}
+                    </Button>
+                  }
+                >
+                  {session.scoreAfter ? (
+                    <ScoreView report={session.scoreAfter} before={session.scoreBefore} />
+                  ) : (
+                    <p className="text-sm text-slate-500">Score this CV against the job description.</p>
+                  )}
+                </Card>
               )}
 
               <p className="text-xs text-slate-400">

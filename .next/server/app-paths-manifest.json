@@ -1,0 +1,13 @@
+{
+  "/_global-error/page": "app/_global-error/page.js",
+  "/_not-found/page": "app/_not-found/page.js",
+  "/api/extract/route": "app/api/extract/route.js",
+  "/api/generate/route": "app/api/generate/route.js",
+  "/api/parse-cv/route": "app/api/parse-cv/route.js",
+  "/api/parse-jd/route": "app/api/parse-jd/route.js",
+  "/api/refine/route": "app/api/refine/route.js",
+  "/api/score/route": "app/api/score/route.js",
+  "/api/suggest/route": "app/api/suggest/route.js",
+  "/favicon.ico/route": "app/favicon.ico/route.js",
+  "/page": "app/page.js"
+}

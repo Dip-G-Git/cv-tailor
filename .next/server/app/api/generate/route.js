@@ -1,0 +1,11 @@
+var R=require("../../../chunks/[turbopack]_runtime.js")("server/app/api/generate/route.js")
+R.c("server/chunks/[root-of-the-server]__1qnr7z0oht5ys._.js")
+R.c("server/chunks/node_modules_@anthropic-ai_sdk_1nnmjtbtp2rc6._.js")
+R.c("server/chunks/lib_1i1rkyksng9om._.js")
+R.c("server/chunks/_1m2lb8zb4_72y._.js")
+R.c("server/chunks/_1amx9ep8kjhkv._.js")
+R.c("server/chunks/[root-of-the-server]__12no5by-vcc3f._.js")
+R.c("server/chunks/_1xczu6qwqiklr._.js")
+R.c("server/chunks/_next-internal_server_app_api_generate_route_actions_0rtwm4ui3yckt.js")
+R.m(6713)
+module.exports=R.m(6713).exports

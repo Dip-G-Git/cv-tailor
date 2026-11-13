@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { postJson } from "@/lib/client/api";
-import type { JDProfile } from "@/lib/schemas";
+import type { CandidateProfile, JDProfile, ScoreReport } from "@/lib/schemas";
+import { ScoreView } from "./ScoreView";
 import { Button, Card, ErrorBox, Field, Input, Spinner, Textarea } from "./ui";
 
 type Props = {
@@ -12,9 +13,14 @@ type Props = {
   onBack: () => void;
   onGenerate: () => void;
   generating: boolean;
+  /** Original CV (profile) so it can be scored against the JD before tailoring. */
+  profile: CandidateProfile;
+  scoreBefore?: ScoreReport | null;
+  onScoreBefore: (r: ScoreReport | null) => void;
 };
 
-export function JdStep({ jdRaw, jd, onChange, onBack, onGenerate, generating }: Props) {
+export function JdStep({ jdRaw, jd, onChange, onBack, onGenerate, generating, profile, scoreBefore, onScoreBefore }: Props) {
+  const [scoring, setScoring] = useState(false);
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,6 +35,20 @@ export function JdStep({ jdRaw, jd, onChange, onBack, onGenerate, generating }: 
       setError((e as Error).message);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function scoreOriginal() {
+    if (!jd) return;
+    setError(null);
+    setScoring(true);
+    try {
+      const res = await postJson<{ report: ScoreReport }>("/api/score", { profile, jd, jdRaw });
+      onScoreBefore(res.report);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setScoring(false);
     }
   }
 
@@ -49,7 +69,10 @@ export function JdStep({ jdRaw, jd, onChange, onBack, onGenerate, generating }: 
             rows={12}
             placeholder="Paste the full job description here…"
             value={jdRaw}
-            onChange={(e) => onChange(e.target.value, null)}
+            onChange={(e) => {
+              onChange(e.target.value, null);
+              onScoreBefore(null);
+            }}
           />
           <div className="flex justify-end">
             <Button variant="secondary" disabled={jdRaw.trim().length < 50 || busy} onClick={() => analyze({ text: jdRaw })}>
@@ -75,6 +98,25 @@ export function JdStep({ jdRaw, jd, onChange, onBack, onGenerate, generating }: 
         </Card>
       )}
 
+      {jd && (
+        <Card
+          title="Your current CV vs this job"
+          actions={
+            <Button variant="secondary" disabled={scoring || generating} onClick={scoreOriginal}>
+              {scoring ? <Spinner /> : null} {scoreBefore ? "Re-score" : "Score my CV vs JD"}
+            </Button>
+          }
+        >
+          {scoreBefore ? (
+            <ScoreView report={scoreBefore} />
+          ) : (
+            <p className="text-sm text-slate-500">
+              Get a score, a requirement-by-requirement mismatch table and the top fixes before you tailor the CV.
+            </p>
+          )}
+        </Card>
+      )}
+
       <div className="flex justify-between">
         <Button variant="secondary" onClick={onBack}>
           ← Back
@@ -85,7 +127,7 @@ export function JdStep({ jdRaw, jd, onChange, onBack, onGenerate, generating }: 
               <Spinner /> Generating CV (can take a minute)…
             </>
           ) : (
-            "Generate tailored CV →"
+            "Transform to JD-matched CV →"
           )}
         </Button>
       </div>

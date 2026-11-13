@@ -177,6 +177,47 @@ export const RefineOutputSchema = z.object({
   cv: TailoredCVSchema.optional(),
 });
 
+// --- CV scoring and JD gap analysis ---
+
+export const ScoreCategorySchema = z.object({
+  name: z.string(),
+  /** 0-100 */
+  score: z.number(),
+  note: z.string(),
+});
+
+export const GapItemSchema = z.object({
+  requirement: z.string(),
+  status: z.enum(["met", "partial", "missing"]),
+  evidence: z.string(),
+  suggestion: z.string(),
+});
+
+export const ScoreReportSchema = z.object({
+  /** 0-100 overall score. */
+  overall: z.number(),
+  /** 0-100 match against the job description. */
+  jdMatch: z.number(),
+  verdict: z.string(),
+  categories: z.array(ScoreCategorySchema),
+  gaps: z.array(GapItemSchema),
+  topFixes: z.array(z.string()),
+});
+
+export type CheckResult = {
+  /** Score category this check feeds. */
+  category: string;
+  label: string;
+  pass: boolean;
+  detail: string;
+};
+
+/** AI report plus the rule-based checks that were blended into it. */
+export type ScoreReport = z.infer<typeof ScoreReportSchema> & {
+  checks?: CheckResult[];
+  /** Overall score from the AI alone, before blending with the rule-based checks. */
+  aiOverall?: number;
+};
 export type ChatDocument = z.infer<typeof ChatDocumentSchema>;
 
 // --- Per-section AI suggestions ---

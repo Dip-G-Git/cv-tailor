@@ -1,4 +1,4 @@
-import { type CandidateProfile, emptyProfile, type JDProfile, type TailoredCV } from "@/lib/schemas";
+import { type CandidateProfile, emptyProfile, type JDProfile, type ScoreReport, type TailoredCV } from "@/lib/schemas";
 import type { ChatMessage } from "@/components/ChatPanel";
 
 /** Working state of one job application (what the 3-step flow edits). */
@@ -11,9 +11,89 @@ export type Session = {
   historyIndex: number;
   chat: ChatMessage[];
   warnings: string[];
+  /** Score of the original CV (profile) against the JD, before tailoring. */
+  scoreBefore?: ScoreReport | null;
+  /** Score of the tailored CV against the JD. */
+  scoreAfter?: ScoreReport | null;
+  /** Id/name of the CV currently being worked on (a record can hold several CVs for the same job). */
+  cvId?: string;
+  cvName?: string;
+  /** The record's other CVs; the active one lives in history/chat/warnings/scoreAfter above. */
+  otherCvs?: CvSlot[];
   /** Which profile tab to open first (set when the record is created from the overview). */
   profileMode?: "upload" | "manual";
 };
+
+/** A parked CV (its version history, chat and score). */
+export type CvSlot = {
+  id: string;
+  name: string;
+  history: TailoredCV[];
+  historyIndex: number;
+  chat: ChatMessage[];
+  warnings: string[];
+  scoreAfter?: ScoreReport | null;
+};
+
+const MAIN_CV = "main";
+
+function activeSlot(s: Session): CvSlot {
+  return {
+    id: s.cvId ?? MAIN_CV,
+    name: s.cvName || "CV 1",
+    history: s.history,
+    historyIndex: s.historyIndex,
+    chat: s.chat,
+    warnings: s.warnings,
+    scoreAfter: s.scoreAfter,
+  };
+}
+
+const fromSlot = (c: CvSlot): Partial<Session> => ({
+  cvId: c.id,
+  cvName: c.name,
+  history: c.history,
+  historyIndex: c.historyIndex,
+  chat: c.chat,
+  warnings: c.warnings,
+  scoreAfter: c.scoreAfter ?? null,
+});
+
+/** All CVs of a record (active first), for pickers and counts. */
+export function listCvs(s: Session): { id: string; name: string; active: boolean }[] {
+  const a = activeSlot(s);
+  return [{ id: a.id, name: a.name, active: true }, ...(s.otherCvs ?? []).map((c) => ({ id: c.id, name: c.name, active: false }))];
+}
+
+export function switchCv(s: Session, id: string): Session {
+  const target = (s.otherCvs ?? []).find((c) => c.id === id);
+  if (!target) return s;
+  const others = (s.otherCvs ?? []).filter((c) => c.id !== id);
+  const next = { ...s, ...fromSlot(target), otherCvs: [...others, activeSlot(s)] };
+  return { ...next, step: target.history.length ? 3 : 2 };
+}
+
+/** Adds a CV and makes it active: a copy of the current one, or an empty one to generate. */
+export function addCv(s: Session, name: string, copy: boolean): Session {
+  const parked = [...(s.otherCvs ?? []), activeSlot(s)];
+  const cur = s.history[s.historyIndex];
+  const slot: CvSlot =
+    copy && cur
+      ? { id: crypto.randomUUID(), name, history: [cur], historyIndex: 0, chat: [], warnings: [], scoreAfter: null }
+      : { id: crypto.randomUUID(), name, history: [], historyIndex: -1, chat: [], warnings: [], scoreAfter: null };
+  return { ...s, ...fromSlot(slot), otherCvs: parked, step: slot.history.length ? 3 : 2 };
+}
+
+export function renameCv(s: Session, name: string): Session {
+  return { ...s, cvName: name };
+}
+
+export function deleteActiveCv(s: Session): Session {
+  const others = s.otherCvs ?? [];
+  if (others.length === 0) return s;
+  const [next, ...rest] = others;
+  return { ...s, ...fromSlot(next), otherCvs: rest, step: next.history.length ? 3 : 2 };
+}
 
 /** One entry in the overview list: a tailored CV plus the job application it is for. */
 export type AppRecord = {

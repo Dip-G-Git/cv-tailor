@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { postForm } from "@/lib/client/api";
-import { type AppRecord, currentCv, displayLabel, safeUrl } from "@/lib/applications";
+import { type AppRecord, currentCv, displayLabel, listCvs, safeUrl } from "@/lib/applications";
 import type { CandidateProfile } from "@/lib/schemas";
 import { Button, Card, ErrorBox, Input, Spinner } from "./ui";
 
@@ -67,7 +67,7 @@ export function Overview({ apps, onOpen, onNew, onDelete, onEdit, onUploadCv }: 
     <div className="mx-auto flex max-w-5xl flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">My applications</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900">My applications</h2>
           <p className="text-sm text-slate-500">
             One tailored CV per job. Click a row to generate, regenerate or edit it with AI.
           </p>
@@ -134,7 +134,7 @@ export function Overview({ apps, onOpen, onNew, onDelete, onEdit, onUploadCv }: 
                       <span className="font-semibold text-indigo-700 hover:underline">{cv.header.name || "Unnamed"}</span>
                       <span className="text-sm text-slate-600">{cv.headline || cv.experience[0]?.jobTitle}</span>
                       <span className="text-xs text-slate-400">
-                        Version {app.session.historyIndex + 1} · updated {new Date(app.updatedAt).toLocaleDateString()}
+                        {listCvs(app.session).length} CV{listCvs(app.session).length > 1 ? "s" : ""} · version {app.session.historyIndex + 1} · updated {new Date(app.updatedAt).toLocaleDateString()}
                       </span>
                     </>
                   ) : (
