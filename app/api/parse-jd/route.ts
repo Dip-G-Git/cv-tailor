@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requireUser } from "@/lib/db/applications";
 import { errorResponse } from "@/lib/apiError";
 import { callStructured } from "@/lib/llm";
 import { scrapeJobDescription } from "@/lib/parsers/scrapeJd";
@@ -12,6 +13,8 @@ const BodySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const user = await requireUser();
+  if ("error" in user) return user.error;
   const limited = rateLimit(request);
   if (limited) return limited;
 

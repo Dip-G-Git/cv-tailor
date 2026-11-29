@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   type AppRecord,
   addCv,
@@ -10,15 +10,14 @@ import {
   renameCv,
   switchCv,
   initialSession,
-  loadStore,
   newRecord,
   safeUrl,
   type Session,
-  STORE_KEY,
   type Store,
 } from "@/lib/applications";
 import { describeLayoutChange, resolveLayout, tighteningSteps, withLayout } from "@/lib/layout";
 import { postJson } from "@/lib/client/api";
+import { clearLocalApps, deleteApp as deleteAppRemote, fetchApps, loadUi, localApps, putApp, saveUi } from "@/lib/client/sync";
 import { applyProfileFacts, syncProfileFromCv } from "@/lib/rules";
 import { cvToPlainText, downloadBlob, fileBaseName } from "@/lib/export/format";
 import type { CandidateProfile, ScoreReport, TailoredCV } from "@/lib/schemas";
@@ -48,13 +47,66 @@ export function CvTailorApp() {
   /** Real page count of the current CV's PDF export (null while measuring). */
   const [pageCount, setPageCount] = useState<number | null>(null);
 
-  // Load from / persist to localStorage (nothing is stored on the server).
+  const [saveError, setSaveError] = useState<string | null>(null);
+  /** JSON of each application as last confirmed saved in the database (id -> json). */
+  const synced = useRef(new Map<string, string>());
+
+  // Load from the database; applications saved in this browser before it existed are uploaded once.
   useEffect(() => {
-    setStore(loadStore());
-    setLoaded(true);
+    let cancelled = false;
+    (async () => {
+      try {
+        let apps = await fetchApps();
+        const known = new Set(apps.map((a) => a.id));
+        apps.forEach((a) => synced.current.set(a.id, JSON.stringify(a)));
+        const local = apps.length === 0 ? localApps() : [];
+        if (local.length) {
+          for (const a of local) await putApp(a);
+          local.forEach((a) => synced.current.set(a.id, JSON.stringify(a)));
+          clearLocalApps();
+          apps = local;
+        } else if (apps.length === 0) {
+          apps = [newRecord()];
+        }
+        if (cancelled) return;
+        const ui = loadUi();
+        const activeId = apps.some((a) => a.id === ui.activeId) ? (ui.activeId as string) : apps[0].id;
+        const view = known.size === 0 || ui.view === "work" ? "work" : "overview";
+        setStore({ apps, activeId, view });
+        setLoaded(true);
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : "Could not load your applications.");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  // Save changes to the database shortly after the last edit.
   useEffect(() => {
-    if (loaded) localStorage.setItem(STORE_KEY, JSON.stringify(store));
+    if (!loaded) return;
+    saveUi({ activeId: store.activeId, view: store.view });
+    const t = setTimeout(async () => {
+      try {
+        const ids = new Set(store.apps.map((a) => a.id));
+        for (const a of store.apps) {
+          const json = JSON.stringify(a);
+          if (synced.current.get(a.id) === json) continue;
+          await putApp(a);
+          synced.current.set(a.id, json);
+        }
+        for (const id of [...synced.current.keys()]) {
+          if (ids.has(id)) continue;
+          await deleteAppRemote(id);
+          synced.current.delete(id);
+        }
+        setSaveError(null);
+      } catch (e) {
+        setSaveError(e instanceof Error ? e.message : "Save failed.");
+      }
+    }, 800);
+    return () => clearTimeout(t);
   }, [store, loaded]);
 
   const activeApp: AppRecord | undefined = store.apps.find((a) => a.id === store.activeId);
@@ -81,7 +133,7 @@ export function CvTailorApp() {
   }
   function deleteApp(id: string) {
     const app = store.apps.find((a) => a.id === id);
-    if (!app || !confirm(`Delete "${displayLabel(app)}" and its CV from this browser?`)) return;
+    if (!app || !confirm(`Delete "${displayLabel(app)}" and its CV permanently?`)) return;
     setStore((st) => {
       const apps = st.apps.filter((a) => a.id !== id);
       if (apps.length === 0) {
@@ -368,7 +420,11 @@ export function CvTailorApp() {
     setError(null);
   }
 
-  if (!loaded) return null;
+  if (!loaded) {
+    return (
+      <div className="p-6 text-sm text-slate-600">{error ?? "Loading your applications…"}</div>
+    );
+  }
 
   const maxPages = cv ? resolveLayout(cv.layout).maxPages : undefined;
   const unverified = cv?.experience.flatMap((e) => e.bullets).filter((b) => b.source === "ai_suggested").length ?? 0;
@@ -382,6 +438,11 @@ export function CvTailorApp() {
               CV
             </span>
             <h1 className="text-base font-bold tracking-tight text-slate-900">CV Tailor</h1>
+            {saveError && (
+              <span className="ml-2 rounded bg-red-50 px-2 py-0.5 text-xs text-red-700" role="alert">
+                Not saved: {saveError} Retrying on next change.
+              </span>
+            )}
           </div>
           <nav className="flex flex-wrap items-center gap-1 text-sm">
             <button

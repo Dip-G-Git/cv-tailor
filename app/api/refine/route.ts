@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { requireUser } from "@/lib/db/applications";
 import { errorResponse } from "@/lib/apiError";
 import { finalizeChatResult } from "@/lib/chatResult";
 import { callStructured } from "@/lib/llm";
 import { buildRefineUserMessage, REFINE_CV_SYSTEM } from "@/lib/prompts/refineCv";
 import { rateLimit } from "@/lib/rateLimit";
-import { CandidateProfileSchema, RefineOutputSchema, TailoredCVSchema } from "@/lib/schemas";
+import { CandidateProfileSchema, RefineLlmOutputSchema, stripLayoutNulls, TailoredCVSchema } from "@/lib/schemas";
 
 const MAX_HISTORY_TURNS = 12;
 
@@ -21,6 +22,8 @@ const BodySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const user = await requireUser();
+  if ("error" in user) return user.error;
   const limited = rateLimit(request);
   if (limited) return limited;
 
@@ -35,12 +38,13 @@ export async function POST(request: Request) {
       pageCount,
     );
 
-    const result = await callStructured({
+    const llmResult = await callStructured({
       system: REFINE_CV_SYSTEM,
       user: baseMessage,
-      schema: RefineOutputSchema,
+      schema: RefineLlmOutputSchema,
     });
 
+    const result = stripLayoutNulls(llmResult);
     return Response.json(finalizeChatResult(result, cv, profile));
   } catch (err) {
     return errorResponse(err);

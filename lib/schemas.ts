@@ -177,6 +177,51 @@ export const RefineOutputSchema = z.object({
   cv: TailoredCVSchema.optional(),
 });
 
+// The API caps a request schema at 24 optional parameters. The full RefineOutputSchema
+// has 28 (mostly layout fields), so the model gets a variant where every layout field is
+// required-but-nullable (nullable doesn't count). Nulls are stripped by stripLayoutNulls.
+const LlmLayoutSchema = z.object({
+  pageSize: LayoutSchema.shape.pageSize.unwrap().nullable(),
+  fontFamily: LayoutSchema.shape.fontFamily.unwrap().nullable(),
+  fontSize: z.number().nullable(),
+  lineHeight: z.number().nullable(),
+  margins: LayoutSchema.shape.margins.unwrap().nullable(),
+  headerAlign: LayoutSchema.shape.headerAlign.unwrap().nullable(),
+  accentColor: z.string().nullable(),
+  maxPages: z.number().nullable(),
+  sectionOrder: z.array(z.string()).nullable(),
+  hiddenSections: z.array(z.string()).nullable(),
+  sectionTitles: z
+    .object({
+      summary: z.string().nullable(),
+      skills: z.string().nullable(),
+      experience: z.string().nullable(),
+      education: z.string().nullable(),
+      certifications: z.string().nullable(),
+    })
+    .nullable(),
+});
+
+/** Schema sent to the model for chat refinement (see note above). */
+export const RefineLlmOutputSchema = RefineOutputSchema.extend({
+  cv: TailoredCVSchema.extend({ layout: LlmLayoutSchema.nullable() }).optional(),
+});
+
+/** Converts the model's nullable layout back into a normal Layout (null → absent). */
+export function stripLayoutNulls(
+  out: z.infer<typeof RefineLlmOutputSchema>,
+): z.infer<typeof RefineOutputSchema> {
+  if (!out.cv) return { ...out, cv: undefined };
+  const { layout, ...rest } = out.cv;
+  const clean = (o: object): Record<string, unknown> =>
+    Object.fromEntries(
+      Object.entries(o).flatMap(([k, v]) =>
+        v === null ? [] : [[k, v && typeof v === "object" && !Array.isArray(v) ? clean(v) : v]],
+      ),
+    );
+  return { ...out, cv: { ...rest, layout: layout ? (clean(layout) as Layout) : undefined } };
+}
+
 // --- CV scoring and JD gap analysis ---
 
 export const ScoreCategorySchema = z.object({

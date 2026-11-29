@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/db/applications";
 import { errorResponse } from "@/lib/apiError";
 import { callStructured } from "@/lib/llm";
 import { extractCvText, MAX_FILE_BYTES } from "@/lib/parsers/extractText";
@@ -6,6 +7,8 @@ import { rateLimit } from "@/lib/rateLimit";
 import { CandidateProfileSchema } from "@/lib/schemas";
 
 export async function POST(request: Request) {
+  const user = await requireUser();
+  if ("error" in user) return user.error;
   const limited = rateLimit(request);
   if (limited) return limited;
 

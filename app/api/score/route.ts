@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requireUser } from "@/lib/db/applications";
 import { errorResponse } from "@/lib/apiError";
 import { callStructured } from "@/lib/llm";
 import { categoryScores, profileToCv, runChecks, weightedOverall } from "@/lib/cvChecks";
@@ -19,6 +20,8 @@ const BodySchema = z
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 
 export async function POST(request: Request) {
+  const user = await requireUser();
+  if ("error" in user) return user.error;
   const limited = rateLimit(request);
   if (limited) return limited;
   try {
