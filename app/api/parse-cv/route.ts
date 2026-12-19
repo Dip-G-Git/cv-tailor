@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/db/applications";
 import { errorResponse } from "@/lib/apiError";
-import { callStructured, PARSE_MODEL } from "@/lib/llm";
+import { callStructured } from "@/lib/llm";
+import { modelsFor } from "@/lib/plans";
 import { extractCvText, MAX_FILE_BYTES } from "@/lib/parsers/extractText";
 import { PARSE_CV_SYSTEM } from "@/lib/prompts/parse";
 import { rateLimit } from "@/lib/rateLimit";
@@ -9,6 +10,7 @@ import { CandidateProfileSchema } from "@/lib/schemas";
 export async function POST(request: Request) {
   const user = await requireUser();
   if ("error" in user) return user.error;
+  const models = await modelsFor(user.userId);
   const limited = rateLimit(request);
   if (limited) return limited;
 
@@ -31,7 +33,7 @@ export async function POST(request: Request) {
     }
 
     const profile = await callStructured({
-      model: PARSE_MODEL,
+      model: models.parse,
       system: PARSE_CV_SYSTEM,
       user: `<cv_text>\n${text}\n</cv_text>`,
       schema: CandidateProfileSchema,

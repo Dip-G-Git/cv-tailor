@@ -10,6 +10,12 @@ import type { z } from "zod";
  */
 export const PARSE_MODEL = process.env.ANTHROPIC_PARSE_MODEL || process.env.ANTHROPIC_MODEL || "claude-haiku-5-5";
 export const WRITE_MODEL = process.env.ANTHROPIC_WRITE_MODEL || process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
+/** Free-tier users run every AI call on this model. */
+export const FREE_MODEL = process.env.ANTHROPIC_FREE_MODEL || "claude-haiku-5-5";
+
+export function modelsForPlan(plan: "free" | "paid"): { parse: string; write: string } {
+  return plan === "free" ? { parse: FREE_MODEL, write: FREE_MODEL } : { parse: PARSE_MODEL, write: WRITE_MODEL };
+}
 
 const client = new Anthropic();
 

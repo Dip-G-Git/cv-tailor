@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/db/applications";
 import { errorResponse } from "@/lib/apiError";
 import { callStructured } from "@/lib/llm";
+import { modelsFor } from "@/lib/plans";
 import { buildSuggestUserMessage, SUGGEST_SECTION_SYSTEM } from "@/lib/prompts/suggestSection";
 import { rateLimit } from "@/lib/rateLimit";
 import { protectConfirmations, validateCv } from "@/lib/rules";
@@ -26,6 +27,7 @@ const BodySchema = z.object({
 export async function POST(request: Request) {
   const user = await requireUser();
   if ("error" in user) return user.error;
+  const models = await modelsFor(user.userId);
   const limited = rateLimit(request);
   if (limited) return limited;
 
@@ -47,12 +49,12 @@ export async function POST(request: Request) {
     switch (target.type) {
       case "headline":
       case "summary": {
-        const out = await callStructured({ system: SUGGEST_SECTION_SYSTEM, user, schema: TextOptionsSuggestionSchema });
+        const out = await callStructured({ model: models.write, system: SUGGEST_SECTION_SYSTEM, user, schema: TextOptionsSuggestionSchema });
         suggestion = { type: target.type, options: out.options.filter((o) => o.trim()), notes: out.notes };
         break;
       }
       case "skills": {
-        const out = await callStructured({ system: SUGGEST_SECTION_SYSTEM, user, schema: SkillsSuggestionSchema });
+        const out = await callStructured({ model: models.write, system: SUGGEST_SECTION_SYSTEM, user, schema: SkillsSuggestionSchema });
         suggestion = { type: "skills", skills: out.skills, notes: out.notes };
         break;
       }
@@ -67,7 +69,7 @@ export async function POST(request: Request) {
           );
 
         // Follow the user's instruction as given; rule deviations are informational only.
-        const out = await callStructured({ system: SUGGEST_SECTION_SYSTEM, user, schema: BulletsSuggestionSchema });
+        const out = await callStructured({ model: models.write, system: SUGGEST_SECTION_SYSTEM, user, schema: BulletsSuggestionSchema });
         const violations = validateCv(withBullets(out.bullets), profile, { checkRoleCount: false });
         suggestion = {
           type: "experience",
