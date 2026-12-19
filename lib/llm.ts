@@ -97,6 +97,7 @@ export async function streamStructured<T extends z.ZodType>(opts: {
   user: UserContent;
   schema: T;
   maxTokens?: number;
+  model?: string;
   signal?: AbortSignal;
   onText: (jsonSoFar: string) => void;
 }): Promise<z.infer<T>> {
