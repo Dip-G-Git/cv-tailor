@@ -4,13 +4,16 @@ import { errorResponse } from "@/lib/apiError";
 import { callStructured } from "@/lib/llm";
 import { buildGenerateUserMessage, GENERATE_CV_SYSTEM } from "@/lib/prompts/generateCv";
 import { rateLimit } from "@/lib/rateLimit";
+import { pruneSkillsToJd } from "@/lib/jdMatch";
 import { enforceFidelity, validateCv } from "@/lib/rules";
-import { CandidateProfileSchema, GeneratedCVSchema, JDProfileSchema } from "@/lib/schemas";
+import { CandidateProfileSchema, GeneratedCVSchema, JDProfileSchema, TailoredCVSchema } from "@/lib/schemas";
 
 const BodySchema = z.object({
   profile: CandidateProfileSchema,
   jd: JDProfileSchema,
   jdRaw: z.string().max(30_000),
+  /** Tailor mode: the CV the user already has. Its layout is not sent to the model. */
+  baseCv: TailoredCVSchema.optional(),
 });
 
 export async function POST(request: Request) {
@@ -20,7 +23,7 @@ export async function POST(request: Request) {
   if (limited) return limited;
 
   try {
-    const { profile, jd, jdRaw } = BodySchema.parse(await request.json());
+    const { profile, jd, jdRaw, baseCv } = BodySchema.parse(await request.json());
     if (profile.experience.length === 0) {
       return Response.json({ error: "Add at least one work experience entry." }, { status: 400 });
     }
@@ -29,6 +32,7 @@ export async function POST(request: Request) {
       JSON.stringify(profile, null, 2),
       JSON.stringify(jd, null, 2),
       jdRaw,
+      baseCv ? JSON.stringify({ ...baseCv, layout: undefined }, null, 2) : undefined,
     );
 
     let cv = await callStructured({
@@ -55,7 +59,9 @@ ${violations.map((v) => `- ${v}`).join("\n")}`,
       violations = validateCv(cv, profile);
     }
 
-    return Response.json({ cv: enforceFidelity(cv, profile), warnings: violations });
+    // Unrelated skills are removed deterministically, so the result never depends on the model remembering.
+    const { cv: pruned } = pruneSkillsToJd(enforceFidelity(cv, profile), jd, jdRaw);
+    return Response.json({ cv: pruned, warnings: violations });
   } catch (err) {
     return errorResponse(err);
   }

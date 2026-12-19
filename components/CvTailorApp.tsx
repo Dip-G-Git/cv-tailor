@@ -208,7 +208,8 @@ export function CvTailorApp() {
     }));
   }
 
-  async function generate() {
+  /** Builds a CV from the profile, or (tailor mode) rewrites the given existing CV to mirror the JD. */
+  async function generate(baseCv?: TailoredCV | null) {
     if (!session.jd) return;
     setError(null);
     setGenerating(true);
@@ -217,6 +218,7 @@ export function CvTailorApp() {
         profile: cleanProfile(session.profile),
         jd: session.jd,
         jdRaw: session.jdRaw,
+        ...(baseCv ? { baseCv } : {}),
       });
       // Keep the user's formatting and extra sections; generation only rewrites the content.
       const next: TailoredCV = { ...res.cv, layout: cv?.layout, customSections: cv?.customSections };
@@ -682,7 +684,10 @@ export function CvTailorApp() {
                 <Button variant={showLayout ? "primary" : "secondary"} onClick={() => setShowLayout(!showLayout)}>
                   Layout
                 </Button>
-                <Button variant="secondary" onClick={generate} disabled={generating}>
+                <Button variant="secondary" onClick={() => generate(cv)} disabled={generating} title="Rewrite this CV to mirror the JD: JD wording, relevant skills first, unrelated skills removed. Facts are kept.">
+                  {generating ? "Tailoring…" : "Tailor to JD"}
+                </Button>
+                <Button variant="secondary" onClick={() => generate()} disabled={generating}>
                   {generating ? "Regenerating…" : "Regenerate"}
                 </Button>
                 <Button variant="secondary" onClick={() => exportAs("text")}>

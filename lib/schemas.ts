@@ -260,6 +260,10 @@ export type CheckResult = {
 /** AI report plus the rule-based checks that were blended into it. */
 export type ScoreReport = z.infer<typeof ScoreReportSchema> & {
   checks?: CheckResult[];
+  /** JD requirements found in the CV (deterministic, see lib/jdMatch.ts). */
+  jdMatched?: string[];
+  /** JD requirements the CV does not mention. Empty when jdMatch is 100. */
+  jdMissing?: string[];
   /** Overall score from the AI alone, before blending with the rule-based checks. */
   aiOverall?: number;
 };

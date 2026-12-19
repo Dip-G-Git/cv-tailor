@@ -28,9 +28,19 @@ Write a tailored CV for the candidate that targets the job description, and retu
 11. HEADER: Copy name big font, in small font Job Title, below Name & Job title in small font add email, phone, LinkedIn and location from the profile.
     Put the Job Title in the top-level "headline" field: the JD's role title, worded truthfully for the candidate (e.g., "Senior Mendix Developer"), max 8 words.
 12. PROFILE EXTRAS: If candidate_profile has "relevantExperienceYears", state it in the summary as years of experience in the JD's core skill (e.g., "5+ years of Mendix"). If it has "otherSkills", list them in the skills section (e.g., a category "Other Skills"). If a role has no "originalBullets" (the candidate only gave role details), write its bullets from the role's title, domain, dates and the candidate's skills, and mark them source = "ai_suggested".
-13. PER-ROLE REQUIREMENTS: If a role in candidate_profile.experience has "bulletCount", that role must have exactly that many bullets (overrides rule 2). If ANY role has "quantifiedCount", then each role must have exactly that many bullets with isQuantified = true (0 or unset = none) and the "exactly 2 in the whole CV" part of rule 4 no longer applies. For a quantified bullet, use the role's "metricMethod" as the measurement method written in the bullet text and in metricMethod; if it is empty, choose a plausible method and set source = "ai_suggested". Only use real figures the candidate supplied in their notes; otherwise use conservative values and mark source = "ai_suggested".`;
+13. PER-ROLE REQUIREMENTS: If a role in candidate_profile.experience has "bulletCount", that role must have exactly that many bullets (overrides rule 2). If ANY role has "quantifiedCount", then each role must have exactly that many bullets with isQuantified = true (0 or unset = none) and the "exactly 2 in the whole CV" part of rule 4 no longer applies. For a quantified bullet, use the role's "metricMethod" as the measurement method written in the bullet text and in metricMethod; if it is empty, choose a plausible method and set source = "ai_suggested". Only use real figures the candidate supplied in their notes; otherwise use conservative values and mark source = "ai_suggested".
+14. JD MIRRORING: Mirror the job description. Use the JD's own wording for skills, responsibilities and keywords wherever the candidate's experience truly supports them. Order skills and bullets by relevance to this JD, most relevant first. Remove skills and tools that have no relevance to this JD from the skills list (bullet counts from rules 2 and 13 still apply). Never add a skill, tool or claim that the candidate profile or existing CV does not contain. A JD requirement the candidate lacks goes into atsKeywordCoverage.missing, not into the CV.`;
 
-export function buildGenerateUserMessage(profileJson: string, jdJson: string, jdRaw: string) {
+export function buildGenerateUserMessage(profileJson: string, jdJson: string, jdRaw: string, existingCvJson?: string) {
+  const tailorBlock = existingCvJson
+    ? `<existing_cv>
+${existingCvJson}
+</existing_cv>
+
+TAILOR MODE: rewrite the existing CV above so it mirrors this job description. Keep every fact (employers, titles, dates, education, certifications) and build on the existing bullets. Company names, client names and employment durations (start and end dates) must stay exactly as they are in the existing CV. Reorder, rephrase and emphasise using the JD's own wording, and drop skills the JD does not ask for. Do not add a skill or claim that is in neither the existing CV nor the candidate profile.
+
+`
+    : "";
   return `<candidate_profile>
 ${profileJson}
 </candidate_profile>
@@ -43,5 +53,5 @@ ${jdJson}
 ${jdRaw}
 </job_description_raw>
 
-Generate the tailored CV now.`;
+${tailorBlock}Generate the tailored CV now.`;
 }
