@@ -3,7 +3,10 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
 
-export const MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
+/** Model for writing and rewriting the CV (generate, refine, suggest). */
+export const MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
+/** Model for simple extraction (parse CV, parse JD). Cheaper; quality needs are low. */
+export const MODEL_PARSE = process.env.ANTHROPIC_MODEL_PARSE || "claude-haiku-5-5";
 
 const client = new Anthropic();
 
@@ -43,9 +46,9 @@ function checkStopReason(stopReason: Anthropic.Message["stop_reason"]) {
   }
 }
 
-function requestParams<T extends z.ZodType>(opts: { system: string; user: UserContent; schema: T; maxTokens?: number }) {
+function requestParams<T extends z.ZodType>(opts: { system: string; user: UserContent; schema: T; maxTokens?: number; model?: string }) {
   return {
-    model: MODEL,
+    model: opts.model ?? MODEL,
     max_tokens: opts.maxTokens ?? 16000,
     // The system prompt is identical across requests, so cache it.
     system: [{ type: "text" as const, text: opts.system, cache_control: { type: "ephemeral" as const } }],
@@ -60,6 +63,7 @@ export async function callStructured<T extends z.ZodType>(opts: {
   user: UserContent;
   schema: T;
   maxTokens?: number;
+  model?: string;
 }): Promise<z.infer<T>> {
   let response;
   try {
@@ -84,6 +88,7 @@ export async function streamStructured<T extends z.ZodType>(opts: {
   user: UserContent;
   schema: T;
   maxTokens?: number;
+  model?: string;
   signal?: AbortSignal;
   onText: (jsonSoFar: string) => void;
 }): Promise<z.infer<T>> {
