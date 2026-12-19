@@ -42,7 +42,7 @@ export function profileToCv(p: CandidateProfile): TailoredCV {
   };
 }
 
-function cvText(cv: TailoredCV): string {
+export function cvText(cv: TailoredCV): string {
   return [
     cv.headline,
     cv.summary,

@@ -52,7 +52,9 @@ export function ScoreView({ report, before }: { report: ScoreReport; before?: Sc
           </>
         )}
         <ScoreBadge label={before ? "After" : "CV score"} score={report.overall} />
-        <ScoreBadge label="JD match" score={report.jdMatch} />
+        <div title="Share of JD skills and keywords found in the CV. Separate from the CV score.">
+          <ScoreBadge label="JD match" score={report.jdMatch} />
+        </div>
         <p className="min-w-[200px] flex-1 text-sm text-slate-700">{report.verdict}</p>
       </div>
 
@@ -105,6 +107,21 @@ export function ScoreView({ report, before }: { report: ScoreReport; before?: Sc
         </div>
       </div>
 
+      {report.jdMissing && (
+        <p className="text-xs text-slate-700">
+          {report.jdMissing.length === 0 ? (
+            <>
+              <b>JD match 100%:</b> all {report.jdMatched?.length ?? 0} JD requirements appear in this CV.
+            </>
+          ) : (
+            <>
+              <b>JD match {report.jdMatch}%:</b> not in this CV ({report.jdMissing.length}): {report.jdMissing.join(", ")}. Only add these if
+              you have the experience; the CV should not claim skills you lack.
+            </>
+          )}
+        </p>
+      )}
+
       {report.checks && report.checks.length > 0 && (
         <details className="rounded-lg border border-slate-200 px-3 py-2" open>
           <summary className="cursor-pointer text-xs font-semibold text-slate-700">
@@ -133,7 +150,7 @@ export function ScoreView({ report, before }: { report: ScoreReport; before?: Sc
         </div>
       )}
       <p className="text-xs text-slate-400">
-        Score = 50% AI review + 50% rule-based recruiter/ATS checks. It is an estimate and can&apos;t guarantee shortlisting.
+        CV score = 50% AI review + 50% rule-based recruiter/ATS checks. JD match = share of JD skills and keywords found in the CV (rule-based). Both are estimates and can&apos;t guarantee shortlisting.
       </p>
     </div>
   );

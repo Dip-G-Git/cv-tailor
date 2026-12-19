@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/db/applications";
 import { errorResponse } from "@/lib/apiError";
 import { callStructured } from "@/lib/llm";
 import { categoryScores, profileToCv, runChecks, weightedOverall } from "@/lib/cvChecks";
+import { jdMatchScore } from "@/lib/jdMatch";
 import { rateLimit } from "@/lib/rateLimit";
 import { buildScoreUserMessage, SCORE_SYSTEM } from "@/lib/prompts/score";
 import { CandidateProfileSchema, JDProfileSchema, ScoreReportSchema, TailoredCVSchema } from "@/lib/schemas";
@@ -33,7 +34,10 @@ export async function POST(request: Request) {
       maxTokens: 6000,
     });
     // Blend the AI's judgement 50/50 with deterministic recruiter/ATS checks on the same CV.
-    const checks = runChecks(cv ?? profileToCv(profile!), jd);
+    const scored = cv ?? profileToCv(profile!);
+    const checks = runChecks(scored, jd);
+    // JD match is its own score: the share of JD requirements found in the CV (not the model's guess).
+    const jdMatch = jdMatchScore(scored, jd);
     const det = categoryScores(checks);
     const categories = report.categories.map((c) => {
       const d = det[c.name];
@@ -45,7 +49,9 @@ export async function POST(request: Request) {
         categories,
         overall: clamp(weightedOverall(categories)),
         aiOverall: clamp(report.overall),
-        jdMatch: clamp(report.jdMatch),
+        jdMatch: jdMatch.score,
+        jdMatched: jdMatch.matched,
+        jdMissing: jdMatch.missing,
         checks,
       },
     });
