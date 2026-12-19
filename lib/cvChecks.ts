@@ -97,6 +97,25 @@ export function runChecks(cv: TailoredCV, jd: JDProfile): CheckResult[] {
   const thin = cv.experience.filter((e, i) => e.bullets.length < (i === 0 ? 4 : 3));
   add("Impact & metrics", "Enough bullets per role (4+ latest, 3+ older)", thin.length === 0, thin.length ? `Thin: ${thin.map((e) => e.company).join(", ")}` : "OK");
 
+  // Skills fit (rule-based, replaces the AI skills review)
+  const must = jd.mustHaveSkills.map((s) => s.trim()).filter(Boolean);
+  const mustHit = must.filter((k) => text.includes(k.toLowerCase())).length;
+  add("Skills fit", "Covers 80%+ of must-have skills", must.length === 0 || mustHit / must.length >= 0.8, `${mustHit} of ${must.length} must-have skills`);
+  const nice = jd.niceToHaveSkills.map((s) => s.trim()).filter(Boolean);
+  const niceHit = nice.filter((k) => text.includes(k.toLowerCase())).length;
+  add("Skills fit", "Covers 50%+ of nice-to-have skills", nice.length === 0 || niceHit / nice.length >= 0.5, `${niceHit} of ${nice.length} nice-to-have skills`);
+
+  // Experience relevance (rule-based, replaces the AI experience review)
+  const expText = bullets.join(" \n ").toLowerCase();
+  const resp = jd.responsibilities.map((r) => r.trim()).filter(Boolean);
+  const echoed = resp.filter((r) => {
+    const ws = words(r.toLowerCase()).map((w) => w.replace(/[^a-z0-9+#]/g, "")).filter((w) => w.length > 4);
+    return ws.length > 0 && ws.filter((w) => expText.includes(w)).length / ws.length >= 0.5;
+  }).length;
+  add("Experience relevance", "Bullets echo 50%+ of JD responsibilities", resp.length === 0 || echoed / resp.length >= 0.5, `${echoed} of ${resp.length} responsibilities echoed`);
+  const latestTitle = (cv.experience[0]?.jobTitle ?? "").toLowerCase();
+  add("Experience relevance", "Most recent role matches the JD title", titleWords.length === 0 || titleWords.some((w) => latestTitle.includes(w)), `Latest role: ${cv.experience[0]?.jobTitle || "n/a"}`);
+
   // Language & clarity
   const weak = bullets.filter((b) => WEAK_STARTS.test(b));
   add("Language & clarity", "Bullets start with strong action verbs", bullets.length > 0 && weak.length / bullets.length <= 0.1, `${weak.length} weak opener(s) like "Responsible for"`);
