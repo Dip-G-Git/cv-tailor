@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/db/applications";
 import { errorResponse } from "@/lib/apiError";
 import { callStructured } from "@/lib/llm";
+import { modelsFor, releasePremiumCv } from "@/lib/plans";
 import { buildGenerateUserMessage, GENERATE_CV_SYSTEM } from "@/lib/prompts/generateCv";
 import { rateLimit } from "@/lib/rateLimit";
 import { pruneSkillsToJd } from "@/lib/jdMatch";
@@ -21,6 +22,8 @@ export async function POST(request: Request) {
   if ("error" in user) return user.error;
   const limited = rateLimit(request);
   if (limited) return limited;
+  // After the rate limit, so a blocked request does not use up the free month's premium CV.
+  const models = await modelsFor(user.userId, { cvGeneration: true });
 
   try {
     const { profile, jd, jdRaw, baseCv } = BodySchema.parse(await request.json());
@@ -36,6 +39,7 @@ export async function POST(request: Request) {
     );
 
     let cv = await callStructured({
+      model: models.write,
       system: GENERATE_CV_SYSTEM,
       user: baseMessage,
       schema: GeneratedCVSchema,
@@ -45,6 +49,7 @@ export async function POST(request: Request) {
     // One retry with the rule violations spelled out.
     if (violations.length > 0) {
       cv = await callStructured({
+        model: models.write,
         system: GENERATE_CV_SYSTEM,
         user: `${baseMessage}
 
@@ -63,6 +68,8 @@ ${violations.map((v) => `- ${v}`).join("\n")}`,
     const { cv: pruned } = pruneSkillsToJd(enforceFidelity(cv, profile), jd, jdRaw);
     return Response.json({ cv: pruned, warnings: violations });
   } catch (err) {
+    // The generation failed, so give back the free month's Sonnet CV.
+    if (models.premiumMonth) await releasePremiumCv(user.userId, models.premiumMonth).catch(() => undefined);
     return errorResponse(err);
   }
 }

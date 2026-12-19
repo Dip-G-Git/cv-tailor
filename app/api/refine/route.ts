@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/db/applications";
 import { errorResponse } from "@/lib/apiError";
 import { finalizeChatResult } from "@/lib/chatResult";
 import { callStructured } from "@/lib/llm";
+import { modelsFor } from "@/lib/plans";
 import { buildRefineUserMessage, REFINE_CV_SYSTEM } from "@/lib/prompts/refineCv";
 import { rateLimit } from "@/lib/rateLimit";
 import { CandidateProfileSchema, RefineLlmOutputSchema, stripLayoutNulls, TailoredCVSchema } from "@/lib/schemas";
@@ -24,6 +25,7 @@ const BodySchema = z.object({
 export async function POST(request: Request) {
   const user = await requireUser();
   if ("error" in user) return user.error;
+  const models = await modelsFor(user.userId);
   const limited = rateLimit(request);
   if (limited) return limited;
 
@@ -39,6 +41,7 @@ export async function POST(request: Request) {
     );
 
     const llmResult = await callStructured({
+      model: models.write,
       system: REFINE_CV_SYSTEM,
       user: baseMessage,
       schema: RefineLlmOutputSchema,

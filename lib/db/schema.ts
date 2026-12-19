@@ -1,4 +1,22 @@
-import { index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+
+/** Free users: whether their one premium (Sonnet) CV for a calendar month (UTC, YYYY-MM) has been used. */
+export const userMonthlyUsage = pgTable(
+  "user_monthly_usage",
+  {
+    userId: text("user_id").notNull(),
+    month: text("month").notNull(),
+    premiumUsed: boolean("premium_used").notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.month] })],
+);
+
+/** Plan per user. No row means "free". Set plan = 'paid' by hand; no payments are integrated. */
+export const userPlans = pgTable("user_plans", {
+  userId: text("user_id").primaryKey(),
+  plan: text("plan").notNull().default("free"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /** One job application: label, job URL and the whole working session (profile, JD, CV history, chat, scores). */
 export const applications = pgTable(
