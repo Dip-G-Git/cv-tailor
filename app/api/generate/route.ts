@@ -2,7 +2,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/db/applications";
 import { errorResponse } from "@/lib/apiError";
 import { callStructured } from "@/lib/llm";
-import { modelsFor } from "@/lib/plans";
+import { modelsFor, releasePremiumCv } from "@/lib/plans";
 import { buildGenerateUserMessage, GENERATE_CV_SYSTEM } from "@/lib/prompts/generateCv";
 import { rateLimit } from "@/lib/rateLimit";
 import { pruneSkillsToJd } from "@/lib/jdMatch";
@@ -68,6 +68,8 @@ ${violations.map((v) => `- ${v}`).join("\n")}`,
     const { cv: pruned } = pruneSkillsToJd(enforceFidelity(cv, profile), jd, jdRaw);
     return Response.json({ cv: pruned, warnings: violations });
   } catch (err) {
+    // The generation failed, so give back the free month's Sonnet CV.
+    if (models.premiumMonth) await releasePremiumCv(user.userId, models.premiumMonth).catch(() => undefined);
     return errorResponse(err);
   }
 }

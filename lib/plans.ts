@@ -14,9 +14,9 @@ export async function planFor(userId: string): Promise<Plan> {
 
 /**
  * Free users get one premium CV (Sonnet writing) per calendar month (UTC).
- * Claims it atomically: true only for the first claim of the month.
+ * Claims it atomically. Returns the claimed month, or null if already used.
  */
-export async function claimPremiumCv(userId: string): Promise<boolean> {
+export async function claimPremiumCv(userId: string): Promise<string | null> {
   const month = new Date().toISOString().slice(0, 7);
   await db().insert(userMonthlyUsage).values({ userId, month }).onConflictDoNothing();
   const claimed = await db()
@@ -24,7 +24,15 @@ export async function claimPremiumCv(userId: string): Promise<boolean> {
     .set({ premiumUsed: true })
     .where(and(eq(userMonthlyUsage.userId, userId), eq(userMonthlyUsage.month, month), eq(userMonthlyUsage.premiumUsed, false)))
     .returning({ userId: userMonthlyUsage.userId });
-  return claimed.length > 0;
+  return claimed.length > 0 ? month : null;
+}
+
+/** Gives the month's premium CV back, e.g. when the generation failed after claiming it. */
+export async function releasePremiumCv(userId: string, month: string): Promise<void> {
+  await db()
+    .update(userMonthlyUsage)
+    .set({ premiumUsed: false })
+    .where(and(eq(userMonthlyUsage.userId, userId), eq(userMonthlyUsage.month, month)));
 }
 
 /**
@@ -33,8 +41,9 @@ export async function claimPremiumCv(userId: string): Promise<boolean> {
  */
 export async function modelsFor(userId: string, opts: { cvGeneration?: boolean } = {}) {
   const plan = await planFor(userId);
-  if (plan === "free" && opts.cvGeneration && (await claimPremiumCv(userId))) {
-    return { parse: FREE_MODEL, write: WRITE_MODEL };
+  if (plan === "free" && opts.cvGeneration) {
+    const premiumMonth = await claimPremiumCv(userId);
+    if (premiumMonth) return { parse: FREE_MODEL, write: WRITE_MODEL, premiumMonth };
   }
-  return modelsForPlan(plan);
+  return { ...modelsForPlan(plan), premiumMonth: null };
 }
