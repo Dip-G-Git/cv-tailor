@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { requireUser } from "@/lib/db/applications";
 import { errorResponse } from "@/lib/apiError";
-import { callStructured, PARSE_MODEL } from "@/lib/llm";
+import { callStructured } from "@/lib/llm";
+import { modelsFor } from "@/lib/plans";
 import { scrapeJobDescription } from "@/lib/parsers/scrapeJd";
 import { PARSE_JD_SYSTEM } from "@/lib/prompts/parse";
 import { rateLimit } from "@/lib/rateLimit";
@@ -15,6 +16,7 @@ const BodySchema = z.object({
 export async function POST(request: Request) {
   const user = await requireUser();
   if ("error" in user) return user.error;
+  const models = await modelsFor(user.userId);
   const limited = rateLimit(request);
   if (limited) return limited;
 
@@ -38,7 +40,7 @@ export async function POST(request: Request) {
     }
 
     const jd = await callStructured({
-      model: PARSE_MODEL,
+      model: models.parse,
       system: PARSE_JD_SYSTEM,
       user: `<job_description>\n${raw}\n</job_description>`,
       schema: JDProfileSchema,

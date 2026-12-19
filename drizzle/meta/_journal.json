@@ -8,6 +8,13 @@
       "when": 1794584520370,
       "tag": "0000_absent_switch",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794600000000,
+      "tag": "0001_user_plans",
+      "breakpoints": true
     }
   ]
 }

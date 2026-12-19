@@ -67,6 +67,7 @@ AUTH_GOOGLE_SECRET=GOCSPX-xxxxxxxxxxxxxxxx
 | `ANTHROPIC_API_KEY` | yes | none | Create a key at https://console.anthropic.com. Used by every AI call (parse, generate, refine, suggest, score). |
 | `ANTHROPIC_PARSE_MODEL` | no | `claude-haiku-5-5` | Model for parsing a CV or JD into fields (simple extraction). |
 | `ANTHROPIC_WRITE_MODEL` | no | `claude-sonnet-5-5` | Model for writing: generate, tailor, refine and suggest. Quality shows here. |
+| `ANTHROPIC_FREE_MODEL` | no | `claude-haiku-5-5` | Model for every AI call by free-plan users (all users until a user is set to `paid`). |
 | `ANTHROPIC_MODEL` | no | none | Fallback for both models above when their variable is not set. Set it to use one model for everything. |
 | `RATE_LIMIT_PER_MINUTE` | no | `10` | Max API calls per IP per minute (in-memory, per server instance). Scoring and generating each count as one call. |
 | `DATABASE_URL` | for accounts | none | Supabase: Project Settings > Database > Connection string, **transaction pooler** (port 6543). Replace the password placeholder. |

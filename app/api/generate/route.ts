@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/db/applications";
 import { errorResponse } from "@/lib/apiError";
 import { callStructured } from "@/lib/llm";
+import { modelsFor } from "@/lib/plans";
 import { buildGenerateUserMessage, GENERATE_CV_SYSTEM } from "@/lib/prompts/generateCv";
 import { rateLimit } from "@/lib/rateLimit";
 import { pruneSkillsToJd } from "@/lib/jdMatch";
@@ -19,6 +20,7 @@ const BodySchema = z.object({
 export async function POST(request: Request) {
   const user = await requireUser();
   if ("error" in user) return user.error;
+  const models = await modelsFor(user.userId);
   const limited = rateLimit(request);
   if (limited) return limited;
 
@@ -36,6 +38,7 @@ export async function POST(request: Request) {
     );
 
     let cv = await callStructured({
+      model: models.write,
       system: GENERATE_CV_SYSTEM,
       user: baseMessage,
       schema: GeneratedCVSchema,
@@ -45,6 +48,7 @@ export async function POST(request: Request) {
     // One retry with the rule violations spelled out.
     if (violations.length > 0) {
       cv = await callStructured({
+        model: models.write,
         system: GENERATE_CV_SYSTEM,
         user: `${baseMessage}
 
