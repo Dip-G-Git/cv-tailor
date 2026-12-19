@@ -150,7 +150,7 @@ export function ScoreView({ report, before }: { report: ScoreReport; before?: Sc
         </div>
       )}
       <p className="text-xs text-slate-400">
-        CV score = 50% AI review + 50% rule-based recruiter/ATS checks. JD match = share of JD skills and keywords found in the CV (rule-based). Both are estimates and can&apos;t guarantee shortlisting.
+        Both scores are rule-based (no AI call). CV score = recruiter/ATS checks. JD match = share of JD skills and keywords found in the CV. Both are estimates and can&apos;t guarantee shortlisting.
       </p>
     </div>
   );

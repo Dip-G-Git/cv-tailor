@@ -222,9 +222,8 @@ export function CvTailorApp() {
       });
       // Keep the user's formatting and extra sections; generation only rewrites the content.
       const next: TailoredCV = { ...res.cv, layout: cv?.layout, customSections: cv?.customSections };
-      pushVersion(next, { step: 3, warnings: res.warnings, chat: [] });
+      pushVersion(next, { step: 3, warnings: res.warnings, chat: [], scoreAfter: null });
       void fitToPageLimit(next);
-      void scoreCv(next);
     } catch (e) {
       setError((e as Error).message);
     } finally {

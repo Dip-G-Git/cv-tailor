@@ -92,8 +92,9 @@ On Vercel, set the same variables under Project Settings > Environment Variables
 ### Scoring and JD match
 
 - **Before tailoring**, on the Job description step, click **Score my CV vs JD**. You get a score, a requirement-by-requirement mismatch table (met / partial / missing, where it appears in your CV, a suggested fix) and the top fixes.
+- Scoring is on demand and rule-based (no AI call, so it costs nothing). Generating a CV does not score it automatically; click **Score this CV** or **Re-score**.
 - **Transform to JD-matched CV** generates the tailored CV and scores it automatically. The **CV score** card on the refine screen shows **before → after**, with a per-category delta. Use **Re-score** after manual edits or AI chat changes.
-- **How the score is built:** 50% AI review plus 50% deterministic recruiter/ATS checks (`lib/cvChecks.ts`): JD keyword coverage, must-have skills, contact details, dates, length, share of bullets with metrics and whether metrics state how they were measured, weak openers, repeated verbs, first-person wording, clichés. Category weights: skills fit 25%, experience relevance 25%, ATS keywords 20%, impact 15%, structure 10%, language 5%. The checklist is shown under the score.
+- **How the score is built:** deterministic recruiter/ATS checks only (`lib/cvChecks.ts`, `lib/ruleScore.ts`): JD keyword coverage, must-have skills, contact details, dates, length, share of bullets with metrics and whether metrics state how they were measured, weak openers, repeated verbs, first-person wording, clichés. Category weights: skills fit 25%, experience relevance 25%, ATS keywords 20%, impact 15%, structure 10%, language 5%. The checklist is shown under the score.
 - The score is an estimate and cannot guarantee shortlisting. The "before" score uses your profile data, which has no summary, so that check counts against it.
 
 ### Several CVs per application
@@ -119,8 +120,10 @@ app/api/parse-jd     text or URL (Readability, SSRF-guarded) → JDProfile
 app/api/generate     profile + JD → TailoredCV (validated, fidelity enforced)
 app/api/refine       CV + instruction → updated CV
 app/api/suggest      CV + one section + instruction → suggestion for that section
-app/api/score        CV or profile + JD → score report (AI blended with rule-based checks)
+app/api/score        CV or profile + JD → score report (rule-based, no AI call)
 lib/cvChecks.ts      deterministic recruiter/ATS checks and score weights
+lib/jdMatch.ts       JD match (requirements found in the CV) and skill pruning
+lib/ruleScore.ts     builds the score report without an AI call
 lib/prompts/         all AI prompts. Edit these to tune output.
 lib/layout.ts        layout defaults, section ordering, fit-to-page steps, **bold** parsing
 lib/schemas.ts       zod schemas (also used as Claude structured-output formats)
