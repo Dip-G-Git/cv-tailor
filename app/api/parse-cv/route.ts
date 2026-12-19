@@ -1,6 +1,6 @@
 import { requireUser } from "@/lib/db/applications";
 import { errorResponse } from "@/lib/apiError";
-import { callStructured } from "@/lib/llm";
+import { callStructured, PARSE_MODEL } from "@/lib/llm";
 import { extractCvText, MAX_FILE_BYTES } from "@/lib/parsers/extractText";
 import { PARSE_CV_SYSTEM } from "@/lib/prompts/parse";
 import { rateLimit } from "@/lib/rateLimit";
@@ -31,6 +31,7 @@ export async function POST(request: Request) {
     }
 
     const profile = await callStructured({
+      model: PARSE_MODEL,
       system: PARSE_CV_SYSTEM,
       user: `<cv_text>\n${text}\n</cv_text>`,
       schema: CandidateProfileSchema,

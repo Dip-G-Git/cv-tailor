@@ -51,7 +51,8 @@ Copy `.env.example` to `.env.local` (never commit it) and fill in the values. Re
 ANTHROPIC_API_KEY=sk-ant-api03-xxxxxxxxxxxxxxxx   # https://console.anthropic.com > API Keys
 
 # --- Optional ---
-ANTHROPIC_MODEL=claude-sonnet-5-5                 # default claude-opus-5-5
+ANTHROPIC_PARSE_MODEL=claude-haiku-5-5           # default, parsing
+ANTHROPIC_WRITE_MODEL=claude-sonnet-5-5          # default, writing
 RATE_LIMIT_PER_MINUTE=10                          # default 10
 
 # --- Only for saving applications to your account (see "Database and login setup") ---
@@ -64,7 +65,9 @@ AUTH_GOOGLE_SECRET=GOCSPX-xxxxxxxxxxxxxxxx
 | Variable | Required | Default | How to get / what it does |
 |---|---|---|---|
 | `ANTHROPIC_API_KEY` | yes | none | Create a key at https://console.anthropic.com. Used by every AI call (parse, generate, refine, suggest, score). |
-| `ANTHROPIC_MODEL` | no | `claude-opus-5-5` | Model for all AI calls. `claude-sonnet-5-5` is cheaper and faster. |
+| `ANTHROPIC_PARSE_MODEL` | no | `claude-haiku-5-5` | Model for parsing a CV or JD into fields (simple extraction). |
+| `ANTHROPIC_WRITE_MODEL` | no | `claude-sonnet-5-5` | Model for writing: generate, tailor, refine and suggest. Quality shows here. |
+| `ANTHROPIC_MODEL` | no | none | Fallback for both models above when their variable is not set. Set it to use one model for everything. |
 | `RATE_LIMIT_PER_MINUTE` | no | `10` | Max API calls per IP per minute (in-memory, per server instance). Scoring and generating each count as one call. |
 | `DATABASE_URL` | for accounts | none | Supabase: Project Settings > Database > Connection string, **transaction pooler** (port 6543). Replace the password placeholder. |
 | `AUTH_SECRET` | for accounts | none | Random secret for session cookies. Run `npx auth secret` and paste the value. Use a different one in production. |

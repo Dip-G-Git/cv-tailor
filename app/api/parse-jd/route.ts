@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { requireUser } from "@/lib/db/applications";
 import { errorResponse } from "@/lib/apiError";
-import { callStructured } from "@/lib/llm";
+import { callStructured, PARSE_MODEL } from "@/lib/llm";
 import { scrapeJobDescription } from "@/lib/parsers/scrapeJd";
 import { PARSE_JD_SYSTEM } from "@/lib/prompts/parse";
 import { rateLimit } from "@/lib/rateLimit";
@@ -38,6 +38,7 @@ export async function POST(request: Request) {
     }
 
     const jd = await callStructured({
+      model: PARSE_MODEL,
       system: PARSE_JD_SYSTEM,
       user: `<job_description>\n${raw}\n</job_description>`,
       schema: JDProfileSchema,
