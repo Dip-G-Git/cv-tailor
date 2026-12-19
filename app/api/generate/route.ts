@@ -20,9 +20,10 @@ const BodySchema = z.object({
 export async function POST(request: Request) {
   const user = await requireUser();
   if ("error" in user) return user.error;
-  const models = await modelsFor(user.userId);
   const limited = rateLimit(request);
   if (limited) return limited;
+  // After the rate limit, so a blocked request does not use up the free month's premium CV.
+  const models = await modelsFor(user.userId, { cvGeneration: true });
 
   try {
     const { profile, jd, jdRaw, baseCv } = BodySchema.parse(await request.json());
