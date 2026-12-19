@@ -37,7 +37,7 @@ export function buildGenerateUserMessage(profileJson: string, jdJson: string, jd
 ${existingCvJson}
 </existing_cv>
 
-TAILOR MODE: rewrite the existing CV above so it mirrors this job description. Keep every fact (employers, titles, dates, education, certifications) and build on the existing bullets. Reorder, rephrase and emphasise using the JD's own wording, and drop skills the JD does not ask for. Do not add a skill or claim that is in neither the existing CV nor the candidate profile.
+TAILOR MODE: rewrite the existing CV above so it mirrors this job description. Keep every fact (employers, titles, dates, education, certifications) and build on the existing bullets. Company names, client names and employment durations (start and end dates) must stay exactly as they are in the existing CV. Reorder, rephrase and emphasise using the JD's own wording, and drop skills the JD does not ask for. Do not add a skill or claim that is in neither the existing CV nor the candidate profile.
 
 `
     : "";
