@@ -98,3 +98,31 @@ describe("pruneSkillsToJd", () => {
     expect(pruned.header).toEqual(cv.header);
   });
 });
+
+describe("termPresent normalisation (edited CVs must match the JD wording)", () => {
+  it("treats plurals as the same term", () => {
+    expect(termPresent("Designed REST APIs for payments", "REST API")).toBe(true);
+    expect(termPresent("Wrote unit tests", "unit test")).toBe(true);
+  });
+
+  it("ignores punctuation and spacing differences", () => {
+    expect(termPresent("Built services in Node.js", "NodeJS")).toBe(true);
+    expect(termPresent("Built services in NodeJS", "Node.js")).toBe(true);
+    expect(termPresent("Built services in Node js", "nodejs")).toBe(true);
+    expect(termPresent("Owned CI-CD pipelines", "CI/CD")).toBe(true);
+    expect(termPresent("Built a back end in Go", "backend")).toBe(true);
+  });
+
+  it("still does not match a different word that shares letters", () => {
+    expect(termPresent("Built apps in JavaScript", "java")).toBe(false);
+    expect(termPresent("Used PostgreSQL", "SQL")).toBe(false);
+  });
+
+  it("matches a requirement that was added to the skills list after an edit", () => {
+    const before = makeCv();
+    const after = makeCv({ skills: [{ category: "Languages", items: ["TypeScript", "React", "Node.js", "GraphQL"] }] });
+    const jd = makeJd({ niceToHaveSkills: ["GraphQL"], keywords: [] });
+    expect(jdMatchScore(before, jd).missing).toEqual(["GraphQL"]);
+    expect(jdMatchScore(after, jd)).toMatchObject({ score: 100, missing: [] });
+  });
+});

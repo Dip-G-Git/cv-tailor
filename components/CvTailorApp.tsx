@@ -20,6 +20,8 @@ import { postJson } from "@/lib/client/api";
 import { clearLocalApps, deleteApp as deleteAppRemote, fetchApps, loadUi, localApps, putApp, saveUi } from "@/lib/client/sync";
 import { applyProfileFacts, syncProfileFromCv } from "@/lib/rules";
 import { cvToPlainText, downloadBlob, fileBaseName } from "@/lib/export/format";
+import { jdMatchScore } from "@/lib/jdMatch";
+import { buildRuleScore } from "@/lib/ruleScore";
 import type { CandidateProfile, ScoreReport, TailoredCV } from "@/lib/schemas";
 import { ScoreView } from "./ScoreView";
 import { ChatPanel, type ChatMessage } from "./ChatPanel";
@@ -174,6 +176,9 @@ export function CvTailorApp() {
     });
   }
   const cv = session.history[session.historyIndex] ?? null;
+  // The score, JD table and checklist follow the CV as it is now, so edits and chat refines show at once.
+  const liveScoreAfter: ScoreReport | null = cv && session.jd && session.scoreAfter ? buildRuleScore(cv, session.jd) : session.scoreAfter ?? null;
+  const liveKeywords = cv && session.jd ? jdMatchScore(cv, session.jd) : null;
 
   // Re-measure the page count whenever the CV changes (debounced; renders the real PDF).
   useEffect(() => {
@@ -592,8 +597,8 @@ export function CvTailorApp() {
               </div>
               <Card title="ATS keyword coverage">
                 <div className="flex flex-col gap-2">
-                  <TagList label="Matched" items={cv.atsKeywordCoverage.matched} tone="green" />
-                  <TagList label="Missing (consider adding if true)" items={cv.atsKeywordCoverage.missing} tone="amber" />
+                  <TagList label="Matched" items={liveKeywords ? liveKeywords.matched : cv.atsKeywordCoverage.matched} tone="green" />
+                  <TagList label="Missing (consider adding if true)" items={liveKeywords ? liveKeywords.missing : cv.atsKeywordCoverage.missing} tone="amber" />
                 </div>
               </Card>
             </aside>
@@ -742,12 +747,12 @@ export function CvTailorApp() {
                   title="CV score"
                   actions={
                     <Button variant="secondary" disabled={scoring} onClick={() => scoreCv()}>
-                      {scoring ? "Scoring…" : session.scoreAfter ? "Re-score" : "Score this CV"}
+                      {scoring ? "Scoring…" : liveScoreAfter ? "Re-score" : "Score this CV"}
                     </Button>
                   }
                 >
-                  {session.scoreAfter ? (
-                    <ScoreView report={session.scoreAfter} before={session.scoreBefore} />
+                  {liveScoreAfter ? (
+                    <ScoreView report={liveScoreAfter} before={session.scoreBefore} />
                   ) : (
                     <p className="text-sm text-slate-500">Score this CV against the job description.</p>
                   )}
