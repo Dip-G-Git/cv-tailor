@@ -14,7 +14,7 @@ export const CATEGORY_WEIGHTS: Record<string, number> = {
 
 const WEAK_STARTS = /^(responsible for|worked on|worked with|helped|assisted|duties|tasked with|involved in|participated in|handled|various|did)\b/i;
 const FIRST_PERSON = /\b(i|my|me|myself)\b/i;
-const CLICHES = [
+export const CLICHES = [
   "team player", "hard-working", "hardworking", "go-getter", "results-driven", "results-oriented", "detail-oriented",
   "self-motivated", "think outside the box", "synergy", "dynamic", "passionate", "proven track record", "go to person",
 ];
