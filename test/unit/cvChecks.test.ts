@@ -133,3 +133,28 @@ describe("buildRuleScore", () => {
     expect(report.checks?.length).toBeGreaterThan(0);
   });
 });
+
+describe("keyword checklist agrees with the JD match", () => {
+  it("does not pass 'All must-have skills appear' on a substring of another word", () => {
+    const cv = makeCv({ skills: [{ category: "Languages", items: ["JavaScript", "React"] }] });
+    const jd = makeJd({ mustHaveSkills: ["Java", "React"], niceToHaveSkills: [], keywords: [] });
+    expect(check(runChecks(cv, jd), "All must-have skills appear").pass).toBe(false);
+  });
+
+  it("passes the must-have check once the missing skill is added, with different punctuation", () => {
+    const jd = makeJd({ mustHaveSkills: ["Node.js", "React"], niceToHaveSkills: [], keywords: [] });
+    const cv = makeCv({ skills: [{ category: "Languages", items: ["NodeJS", "React"] }] });
+    expect(check(runChecks(cv, jd), "All must-have skills appear").pass).toBe(true);
+  });
+
+  it("re-scores when the CV is edited: a skill added to the CV moves from missing to met", () => {
+    const jd = makeJd({ mustHaveSkills: ["React", "TypeScript", "GraphQL"], niceToHaveSkills: [], keywords: [] });
+    const before = buildRuleScore(makeCv(), jd);
+    const edited = buildRuleScore(makeCv({ skills: [{ category: "Languages", items: ["TypeScript", "React", "GraphQL"] }] }), jd);
+    expect(before.jdMissing).toEqual(["GraphQL"]);
+    expect(edited.jdMissing).toEqual([]);
+    expect(edited.gaps.find((g) => g.requirement === "GraphQL")?.status).toBe("met");
+    expect(edited.jdMatch).toBe(100);
+    expect(edited.overall).toBeGreaterThan(before.overall);
+  });
+});

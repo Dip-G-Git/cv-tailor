@@ -9,15 +9,8 @@ import type { JDProfile, TailoredCV } from "./schemas";
  * is really in the CV.
  */
 
-const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/** Whole-term match, so "java" does not match "javascript" and "c" does not match "c++". */
-export function termPresent(haystack: string, term: string): boolean {
-  const t = term.trim().toLowerCase();
-  if (!t) return false;
-  const re = new RegExp(`(?<![a-z0-9])${escapeRegExp(t)}(?![a-z0-9+#])`, "i");
-  return re.test(haystack.toLowerCase());
-}
+export { termPresent } from "./termMatch";
+import { termPresent } from "./termMatch";
 
 /** Unique requirement terms from the JD, in the order they were given. */
 export function jdRequirements(jd: JDProfile): string[] {
