@@ -42,6 +42,9 @@ export const DEFAULT_TITLES: Record<BuiltinSection, string> = {
   certifications: "Certifications",
 };
 
+/** Page limit for a tailored CV unless the user has chosen another one. */
+export const TAILORED_MAX_PAGES = 2;
+
 export const LIMITS = {
   fontSize: { min: 8, max: 14 },
   lineHeight: { min: 1, max: 2 },

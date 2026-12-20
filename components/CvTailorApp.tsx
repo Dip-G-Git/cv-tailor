@@ -15,7 +15,7 @@ import {
   type Session,
   type Store,
 } from "@/lib/applications";
-import { describeLayoutChange, resolveLayout, tighteningSteps, withLayout } from "@/lib/layout";
+import { describeLayoutChange, resolveLayout, TAILORED_MAX_PAGES, tighteningSteps, withLayout } from "@/lib/layout";
 import { postJson } from "@/lib/client/api";
 import { clearLocalApps, deleteApp as deleteAppRemote, fetchApps, loadUi, localApps, putApp, saveUi } from "@/lib/client/sync";
 import { applyProfileFacts, syncProfileFromCv } from "@/lib/rules";
@@ -226,7 +226,9 @@ export function CvTailorApp() {
         ...(baseCv ? { baseCv } : {}),
       });
       // Keep the user's formatting and extra sections; generation only rewrites the content.
-      const next: TailoredCV = { ...res.cv, layout: cv?.layout, customSections: cv?.customSections };
+      // Tailored CVs are capped at TAILORED_MAX_PAGES unless the user already set their own limit.
+      const layout = { ...cv?.layout, maxPages: cv?.layout?.maxPages ?? TAILORED_MAX_PAGES };
+      const next: TailoredCV = { ...res.cv, layout, customSections: cv?.customSections };
       pushVersion(next, { step: 3, warnings: res.warnings, chat: [], scoreAfter: null });
       void fitToPageLimit(next);
     } catch (e) {
