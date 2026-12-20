@@ -71,23 +71,24 @@ describe("POST /api/generate", () => {
   });
 
   it("gives a free user's first CV of the month the write model and the next ones the free model", async () => {
-    queueAi({ parsed: makeCv() }, { parsed: makeCv() });
+    // Each request is a draft plus one fix-up pass (the fixture does not pass every checklist item).
+    queueAi({ parsed: makeCv() }, { parsed: makeCv() }, { parsed: makeCv() }, { parsed: makeCv() });
 
     expect((await generate(post(payload()))).status).toBe(200);
     expect((await generate(post(payload()))).status).toBe(200);
 
-    expect(aiCalls.map((c) => c.params.model)).toEqual([WRITE_MODEL, FREE_MODEL]);
+    expect(aiCalls.map((c) => c.params.model)).toEqual([WRITE_MODEL, WRITE_MODEL, FREE_MODEL, FREE_MODEL]);
   });
 
   it("always uses the write model for a paid user", async () => {
     await testDb().insert(userPlans).values({ userId: "paid-user", plan: "paid" });
     signIn("paid-user");
-    queueAi({ parsed: makeCv() }, { parsed: makeCv() });
+    queueAi({ parsed: makeCv() }, { parsed: makeCv() }, { parsed: makeCv() }, { parsed: makeCv() });
 
     await generate(post(payload()));
     await generate(post(payload()));
 
-    expect(aiCalls.map((c) => c.params.model)).toEqual([WRITE_MODEL, WRITE_MODEL]);
+    expect(aiCalls.map((c) => c.params.model)).toEqual([WRITE_MODEL, WRITE_MODEL, WRITE_MODEL, WRITE_MODEL]);
     expect(await testDb().select().from(userMonthlyUsage)).toHaveLength(0);
   });
 
@@ -95,12 +96,12 @@ describe("POST /api/generate", () => {
     const drifted = makeCv();
     drifted.experience[0] = { ...drifted.experience[0], company: "Acme Bank Pvt Ltd", endDate: "2025", jobTitle: "Lead" };
     drifted.header = { ...drifted.header, name: "Model Made This Up" };
-    queueAi({ parsed: drifted });
+    queueAi({ parsed: drifted }, { parsed: drifted });
 
     const res = await generate(post(payload()));
     const { cv, warnings } = await res.json();
 
-    expect(warnings).toEqual([]);
+    expect(warnings.filter((w: string) => /company|title|date/i.test(w))).toEqual([]);
     expect(cv.experience[0]).toMatchObject({
       company: "Acme Bank",
       client: "HSBC",
@@ -114,15 +115,15 @@ describe("POST /api/generate", () => {
   it("retries once with the rule violations spelled out, then returns the corrected CV", async () => {
     const broken = makeCv();
     broken.experience[1].bullets[0].isQuantified = false; // only one quantified bullet left
-    queueAi({ parsed: broken }, { parsed: makeCv() });
+    queueAi({ parsed: broken }, { parsed: makeCv() }, { parsed: makeCv() });
 
     const res = await generate(post(payload()));
     const { warnings } = await res.json();
 
-    expect(aiCalls).toHaveLength(2);
+    expect(aiCalls).toHaveLength(3);
     expect(userText(aiCalls[1])).toContain("<previous_attempt>");
     expect(userText(aiCalls[1])).toContain("Exactly 2 bullets must have isQuantified = true (got 1).");
-    expect(warnings).toEqual([]);
+    expect(warnings.filter((w: string) => w.includes("isQuantified"))).toEqual([]);
   });
 
   it("returns the remaining warnings when the retry still breaks a rule", async () => {
@@ -154,7 +155,11 @@ describe("POST /api/generate", () => {
   });
 
   it("gives back the free month's premium CV when the generation fails, so the retry gets Sonnet again", async () => {
-    queueAi({ error: new LlmError("The AI declined this request. Try rephrasing your input.", 422) }, { parsed: makeCv() });
+    queueAi(
+      { error: new LlmError("The AI declined this request. Try rephrasing your input.", 422) },
+      { parsed: makeCv() },
+      { parsed: makeCv() },
+    );
 
     const failed = await generate(post(payload()));
     expect(failed.status).toBe(422);
@@ -162,7 +167,7 @@ describe("POST /api/generate", () => {
 
     const retry = await generate(post(payload()));
     expect(retry.status).toBe(200);
-    expect(aiCalls.map((c) => c.params.model)).toEqual([WRITE_MODEL, WRITE_MODEL]);
+    expect(aiCalls.map((c) => c.params.model)).toEqual([WRITE_MODEL, WRITE_MODEL, WRITE_MODEL]);
   });
 
   it("does not use up the free month's premium CV when the request is rate-limited", async () => {
@@ -182,6 +187,50 @@ describe("POST /api/generate", () => {
     expect(res.status).toBe(429);
     expect(aiCalls).toHaveLength(0);
     expect(await usageRows("free-user")).toHaveLength(0);
+  });
+
+  it("runs a fix-up pass for missing JD keywords and keeps the fixed CV when it has fewer problems", async () => {
+    const draft = makeCv();
+    const fixed = makeCv({
+      skills: [{ category: "Languages", items: ["TypeScript", "React", "GraphQL", "design systems"] }],
+    });
+    queueAi({ parsed: draft }, { parsed: fixed });
+
+    const { cv, warnings } = await (await generate(post(payload()))).json();
+
+    expect(aiCalls.length).toBeGreaterThanOrEqual(2);
+    expect(userText(aiCalls[1])).toContain("<previous_attempt>");
+    expect(userText(aiCalls[1])).toContain("GraphQL");
+    expect(userText(aiCalls[1])).toContain("design systems");
+    expect(cv.skills[0].items).toContain("GraphQL");
+    expect(warnings.some((w: string) => w.startsWith("JD keywords present"))).toBe(false);
+  });
+
+  it("sends the JD keywords in the first draft request", async () => {
+    queueAi({ parsed: makeCv() }, { parsed: makeCv() });
+    await generate(post(payload()));
+
+    const text = userText(aiCalls[0]);
+    expect(text).toContain("<jd_keywords>");
+    expect(text).toContain("- design systems");
+    expect(text).toContain("CHECKLIST");
+  });
+
+  it("keeps the draft when the fix-up pass fails", async () => {
+    const draft = makeCv({ skills: [{ category: "Languages", items: ["TypeScript", "React"] }] });
+    queueAi({ parsed: draft }, { error: new LlmError("The AI service is rate-limited.", 429) });
+
+    const res = await generate(post(payload()));
+    expect(res.status).toBe(200);
+    const { cv, warnings } = await res.json();
+    expect(cv.skills[0].items).toEqual(["TypeScript", "React"]);
+    expect(warnings.some((w: string) => w.startsWith("JD keywords present"))).toBe(true);
+  });
+
+  it("does not ask for a fix-up when a pass made no progress", async () => {
+    queueAi({ parsed: makeCv() }, { parsed: makeCv() });
+    await generate(post(payload()));
+    expect(aiCalls).toHaveLength(2);
   });
 
   it("reports a bad request body with details", async () => {
