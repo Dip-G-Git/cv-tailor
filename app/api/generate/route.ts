@@ -22,14 +22,16 @@ export async function POST(request: Request) {
   if ("error" in user) return user.error;
   const limited = rateLimit(request);
   if (limited) return limited;
-  // After the rate limit, so a blocked request does not use up the free month's premium CV.
-  const models = await modelsFor(user.userId, { cvGeneration: true });
-
+  let premiumMonth: string | null = null;
   try {
     const { profile, jd, jdRaw, baseCv } = BodySchema.parse(await request.json());
     if (profile.experience.length === 0) {
       return Response.json({ error: "Add at least one work experience entry." }, { status: 400 });
     }
+    // After the rate limit and the input checks, so a request that is blocked or
+    // rejected does not use up the free month's premium CV.
+    const models = await modelsFor(user.userId, { cvGeneration: true });
+    premiumMonth = models.premiumMonth;
 
     const baseMessage = buildGenerateUserMessage(
       JSON.stringify(profile, null, 2),
@@ -69,7 +71,7 @@ ${violations.map((v) => `- ${v}`).join("\n")}`,
     return Response.json({ cv: pruned, warnings: violations });
   } catch (err) {
     // The generation failed, so give back the free month's Sonnet CV.
-    if (models.premiumMonth) await releasePremiumCv(user.userId, models.premiumMonth).catch(() => undefined);
+    if (premiumMonth) await releasePremiumCv(user.userId, premiumMonth).catch(() => undefined);
     return errorResponse(err);
   }
 }
