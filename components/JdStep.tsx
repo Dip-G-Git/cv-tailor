@@ -121,7 +121,7 @@ export function JdStep({ jdRaw, jd, onChange, onBack, onGenerate, generating, pr
         <Button variant="secondary" onClick={onBack}>
           ← Back
         </Button>
-        <Button onClick={onGenerate} disabled={!jd || generating}>
+        <Button onClick={() => onGenerate()} disabled={!jd || generating}>
           {generating ? (
             <>
               <Spinner /> Generating CV (can take a minute)…
