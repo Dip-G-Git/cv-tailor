@@ -3,13 +3,20 @@ import Anthropic from "@anthropic-ai/sdk";
 import { vi } from "vitest";
 
 /**
- * Replaces the network calls of the Anthropic SDK (messages.parse and messages.stream).
- * The SDK's error classes stay real, so the app's error mapping is tested as it runs.
- * Each test queues the replies it needs; every call is recorded in `aiCalls`.
+ * Replaces the network calls of the Anthropic SDK. Every AI call goes through messages.stream,
+ * since large outputs require streaming. The SDK's error classes stay real, so the app's error
+ * mapping is tested as it runs. Each test queues the replies it needs; every call is recorded
+ * in `aiCalls`.
+ *
+ * A reply is `{ parsed }` (sent as JSON text), `{ raw }` (sent as-is) or `{ error }`.
+ * `stop_reason` defaults to "end_turn".
  */
-export type AiReply = { parsed: unknown; stop_reason?: string } | { raw: string } | { error: unknown };
+export type AiReply =
+  | { parsed: unknown; stop_reason?: string }
+  | { raw: string; stop_reason?: string }
+  | { error: unknown };
 
-export type AiCall = { method: "parse" | "stream" | "create"; params: any };
+export type AiCall = { method: "stream"; params: any };
 
 const queue: AiReply[] = [];
 export const aiCalls: AiCall[] = [];
@@ -18,10 +25,10 @@ export function queueAi(...replies: AiReply[]) {
   queue.push(...replies);
 }
 
-function next(method: AiCall["method"], params: unknown): AiReply {
-  aiCalls.push({ method, params: params as never });
+function next(params: unknown): AiReply {
+  aiCalls.push({ method: "stream", params: params as never });
   const reply = queue.shift();
-  if (!reply) throw new Error(`Unexpected AI call (${method}): no reply queued.`);
+  if (!reply) throw new Error("Unexpected AI call: no reply queued.");
   return reply;
 }
 
@@ -29,23 +36,8 @@ function next(method: AiCall["method"], params: unknown): AiReply {
 export async function installAiMock() {
   const { Messages } = await import("@anthropic-ai/sdk/resources/messages");
 
-  vi.spyOn(Messages.prototype, "parse").mockImplementation((async (params: unknown) => {
-    const reply = next("parse", params);
-    if ("error" in reply) throw reply.error;
-    if ("raw" in reply) throw new Error("parse() got a raw reply; use parsed.");
-    return { parsed_output: reply.parsed, stop_reason: reply.stop_reason ?? "end_turn" };
-  }) as never);
-
-  // Plain-text JSON calls (callJson) use messages.create; the reply is the raw text.
-  vi.spyOn(Messages.prototype, "create").mockImplementation((async (params: unknown) => {
-    const reply = next("create", params);
-    if ("error" in reply) throw reply.error;
-    if (!("raw" in reply)) throw new Error("create() got a parsed reply; use raw.");
-    return { content: [{ type: "text", text: reply.raw }], stop_reason: "end_turn" };
-  }) as never);
-
   vi.spyOn(Messages.prototype, "stream").mockImplementation(((params: unknown) => {
-    const reply = next("stream", params);
+    const reply = next(params);
     const listeners: Array<(text: string) => void> = [];
     return {
       on(event: string, fn: (text: string) => void) {
@@ -54,13 +46,13 @@ export async function installAiMock() {
       },
       async finalMessage() {
         if ("error" in reply) throw reply.error;
-        if (!("raw" in reply)) throw new Error("stream() got a parsed reply; use raw.");
-        // Send the JSON in pieces, the way a real stream does.
-        const mid = Math.floor(reply.raw.length / 2);
-        for (const piece of [reply.raw.slice(0, mid), reply.raw.slice(mid)]) {
+        const text = "raw" in reply ? reply.raw : (JSON.stringify(reply.parsed) ?? "");
+        // Send the text in pieces, the way a real stream does.
+        const mid = Math.floor(text.length / 2);
+        for (const piece of [text.slice(0, mid), text.slice(mid)]) {
           for (const fn of listeners) fn(piece);
         }
-        return { content: [{ type: "text", text: reply.raw }], stop_reason: "end_turn" };
+        return { content: [{ type: "text", text }], stop_reason: reply.stop_reason ?? "end_turn" };
       },
     };
   }) as never);

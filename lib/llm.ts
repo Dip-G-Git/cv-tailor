@@ -46,12 +46,6 @@ function toLlmError(err: unknown): unknown {
   if (err instanceof Anthropic.APIError) {
     return new LlmError(`AI service error (${err.status ?? "network"}): ${err.message}`);
   }
-  // The SDK throws this (not an APIError) when the reply is not valid JSON, which is what a
-  // reply cut off at max_tokens looks like. Its own message is not useful to the user.
-  if (err instanceof Anthropic.AnthropicError && /Failed to parse structured output/.test(err.message)) {
-    console.error("[llm] structured output did not parse:", err.message);
-    return new LlmError("The AI's reply was cut off before it finished. Try again, or make the input shorter.", 502);
-  }
   if (err instanceof Error && /authentication method/i.test(err.message)) {
     return new LlmError("ANTHROPIC_API_KEY is not set. Add it to .env.local and restart the server.", 500);
   }
@@ -65,6 +59,18 @@ function checkStopReason(stopReason: Anthropic.Message["stop_reason"]) {
   if (stopReason === "max_tokens") {
     throw new LlmError("The AI response was cut off (too long). Try asking for less at once.", 502);
   }
+}
+
+/** One streamed call; returns the reply's text. Checks stop_reason so a cut-off reply is reported as such. */
+async function streamText(params: Parameters<typeof client.messages.stream>[0]): Promise<string> {
+  let message;
+  try {
+    message = await client.messages.stream(params).finalMessage();
+  } catch (err) {
+    throw toLlmError(err);
+  }
+  checkStopReason(message.stop_reason);
+  return message.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
 }
 
 function requestParams<T extends z.ZodType>(opts: { system: string; user: UserContent; schema: T; maxTokens?: number; model?: string }) {
@@ -86,17 +92,18 @@ export async function callStructured<T extends z.ZodType>(opts: {
   maxTokens?: number;
   model?: string;
 }): Promise<z.infer<T>> {
-  let response;
+  const text = await streamText(requestParams(opts));
+  let json: unknown;
   try {
-    response = await client.messages.parse(requestParams(opts));
-  } catch (err) {
-    throw toLlmError(err);
-  }
-  checkStopReason(response.stop_reason);
-  if (!response.parsed_output) {
+    json = JSON.parse(text);
+  } catch {
     throw new LlmError("The AI returned output that didn't match the expected format.", 502);
   }
-  return response.parsed_output as z.infer<T>;
+  const parsed = opts.schema.safeParse(json);
+  if (!parsed.success) {
+    throw new LlmError("The AI returned output that didn't match the expected format.", 502);
+  }
+  return parsed.data as z.infer<T>;
 }
 
 /** Finds the JSON object in a model's text reply, allowing a code fence or stray prose around it. */
@@ -127,19 +134,12 @@ export async function callJson<T extends z.ZodType>(opts: {
     if (attempt > 0) {
       messages.push({ role: "user", content: `That reply did not match the schema: ${lastProblem}. Reply with the corrected JSON object only.` });
     }
-    let response;
-    try {
-      response = await client.messages.create({
-        model: opts.model ?? WRITE_MODEL,
-        max_tokens: opts.maxTokens ?? MAX_OUTPUT_TOKENS,
-        system: [{ type: "text" as const, text: system, cache_control: { type: "ephemeral" as const } }],
-        messages,
-      });
-    } catch (err) {
-      throw toLlmError(err);
-    }
-    checkStopReason(response.stop_reason);
-    const text = response.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
+    const text = await streamText({
+      model: opts.model ?? WRITE_MODEL,
+      max_tokens: opts.maxTokens ?? MAX_OUTPUT_TOKENS,
+      system: [{ type: "text" as const, text: system, cache_control: { type: "ephemeral" as const } }],
+      messages,
+    });
     messages.push({ role: "assistant", content: text });
     let json: unknown;
     try {

@@ -175,14 +175,12 @@ describe("a generated CV is accepted as the structured output", () => {
 });
 
 describe("cut-off structured replies", () => {
-  it("turns the SDK's unparsable-reply error into a clear 502, not the raw SDK message", async () => {
-    const Anthropic = (await import("@anthropic-ai/sdk")).default;
-    queueAi({ error: new Anthropic.AnthropicError("Failed to parse structured output: SyntaxError: Unterminated string in JSON at position 13157") });
+  it("reports a reply cut off at max_tokens as a clear 502", async () => {
+    queueAi({ raw: '{"answer":"unterminated', stop_reason: "max_tokens" });
     const { GeneratedCVSchema } = await import("@/lib/schemas");
     const err = await llm.callStructured({ system: "S", user: "U", schema: GeneratedCVSchema }).catch((e: unknown) => e);
     expect(err).toMatchObject({ status: 502 });
     expect((err as Error).message).toMatch(/cut off/);
-    expect((err as Error).message).not.toMatch(/Unterminated|Failed to parse/);
   });
 
   it("gives structured calls the 32k output budget, matching streaming", async () => {
