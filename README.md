@@ -72,7 +72,7 @@ ANTHROPIC_FREE_MODEL=claude-haiku-5-5            # free-plan users (see "Plans")
 RATE_LIMIT_PER_MINUTE=10                          # default 10
 
 # --- Only for saving applications to your account (see "Database and login setup") ---
-DATABASE_URL=postgresql://postgres.abcdefgh:YOUR_PASSWORD@aws-0-eu-west-1.pooler.supabase.com:6543/postgres
+DATABASE_URL=postgresql://postgres.aoyqgmxlhdnlnuvxthqt:sandipan27111987@aws-0-eu-west-1.pooler.supabase.com:6543/postgres
 AUTH_SECRET=Zk3...base64...==                     # generate with: npx auth secret
 AUTH_GOOGLE_ID=1234567890-abc123.apps.googleusercontent.com
 AUTH_GOOGLE_SECRET=GOCSPX-xxxxxxxxxxxxxxxx
