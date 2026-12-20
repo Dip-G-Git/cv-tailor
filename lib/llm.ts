@@ -87,6 +87,65 @@ export async function callStructured<T extends z.ZodType>(opts: {
   return response.parsed_output as z.infer<T>;
 }
 
+/** Finds the JSON object in a model's text reply, allowing a code fence or stray prose around it. */
+function extractJson(text: string): unknown {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start === -1 || end <= start) throw new Error("no JSON object");
+  return JSON.parse(text.slice(start, end + 1));
+}
+
+/**
+ * For schemas too large for the API's strict structured-output grammar ("compiled grammar
+ * is too large"). The schema goes in the prompt as JSON Schema, the reply is plain text,
+ * and it is validated with zod. A failed check gets one retry, with the problem described.
+ */
+export async function callJson<T extends z.ZodType>(opts: {
+  system: string;
+  user: UserContent;
+  schema: T;
+  maxTokens?: number;
+  model?: string;
+}): Promise<z.infer<T>> {
+  const jsonSchema = JSON.stringify(zodOutputFormat(opts.schema).schema);
+  const system = `${opts.system}\n\nReply with one JSON object and nothing else: no prose, no code fence. It must match this JSON Schema:\n${jsonSchema}`;
+  const messages: Anthropic.MessageParam[] = [{ role: "user", content: opts.user }];
+  let lastProblem = "";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0) {
+      messages.push({ role: "user", content: `That reply did not match the schema: ${lastProblem}. Reply with the corrected JSON object only.` });
+    }
+    let response;
+    try {
+      response = await client.messages.create({
+        model: opts.model ?? WRITE_MODEL,
+        max_tokens: opts.maxTokens ?? 16000,
+        system: [{ type: "text" as const, text: system, cache_control: { type: "ephemeral" as const } }],
+        messages,
+      });
+    } catch (err) {
+      throw toLlmError(err);
+    }
+    checkStopReason(response.stop_reason);
+    const text = response.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
+    messages.push({ role: "assistant", content: text });
+    let json: unknown;
+    try {
+      json = extractJson(text);
+    } catch {
+      lastProblem = "it was not a JSON object";
+      continue;
+    }
+    const parsed = opts.schema.safeParse(json);
+    if (parsed.success) return parsed.data as z.infer<T>;
+    lastProblem = parsed.error.issues
+      .slice(0, 5)
+      .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`)
+      .join("; ");
+  }
+  throw new LlmError("The AI returned output that didn't match the expected format.", 502);
+}
+
 /**
  * Streaming version of callStructured: `onText` receives the raw JSON
  * generated so far (for showing a field while it's being written), and the
