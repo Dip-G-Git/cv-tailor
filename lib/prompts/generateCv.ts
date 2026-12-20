@@ -1,6 +1,8 @@
 // CV generation system prompt. Edit this file to tune tone, bullet counts, etc.
 // The candidate profile and JD are passed in the user message (see buildGenerateUserMessage).
 
+import { CLICHES } from "../cvChecks";
+
 export const GENERATE_CV_SYSTEM = `You are an expert technical recruiter and ATS-optimization CV writer specializing in IT roles.
 
 ## TASK
@@ -33,7 +35,34 @@ Write a tailored CV for the candidate that targets the job description, and retu
 15. PLAIN ENGLISH: Write the summary and every bullet in plain, simple English: short sentences, common everyday words, one idea per bullet. Use "built" not "architected", "led" not "spearheaded", "used" not "leveraged", and avoid jargon, buzzwords and clichés. Keep technical names and JD terms exactly as written (for example "Mendix", "REST APIs", "C++") so ATS can match them.
 16. CHECK BEFORE ANSWERING: count the bullets in each role against rules 2, 13 and any bulletCount. Count the isQuantified = true bullets against rule 4 or 13. Confirm each quantified bullet has a metricMethod and that no other bullet contains a number describing an outcome. Fix any mismatch before you answer.`;
 
-export function buildGenerateUserMessage(profileJson: string, jdJson: string, jdRaw: string, existingCvJson?: string) {
+/** Text for the checks in lib/cvChecks.ts, so the first draft already meets them. */
+export const CHECKLIST_RULES = `CHECKLIST (every item is checked after you answer; aim to pass all of them):
+- Length: about 350-900 words in total across the whole CV.
+- Summary: 3-4 lines and it starts with the JD job title (or a close form of it).
+- Skills: at least 8 skills, JD-matching first.
+- Bullets: each is 8-32 words. Start each with a strong action verb. No more than 2 bullets may start with the same verb. Never start with "Responsible for", "Worked on", "Helped", "Assisted", "Duties", "Tasked with", "Involved in", "Participated in", "Handled" or "Various".
+- Bullets: no first-person words (I, my, me). Use an implied subject.
+- Words to avoid: ${CLICHES.join(", ")}.
+- Metrics: only the quantified bullets have numbers, and each one states its measurement method in the text.`;
+
+/** Turns the JD requirements into a keyword list the first draft must cover where the candidate allows. */
+export function keywordBlock(requirements: string[]): string {
+  if (requirements.length === 0) return "";
+  return `<jd_keywords>
+Every item below is a requirement from the job description. Include each one in the CV, using this exact wording, wherever candidate_profile or the existing CV supports it (in the skills section and in bullets). Do not add an item the candidate does not have. List those in atsKeywordCoverage.missing.
+${requirements.map((r) => `- ${r}`).join("\n")}
+</jd_keywords>
+
+`;
+}
+
+export function buildGenerateUserMessage(
+  profileJson: string,
+  jdJson: string,
+  jdRaw: string,
+  existingCvJson?: string,
+  requirements: string[] = [],
+) {
   const tailorBlock = existingCvJson
     ? `<existing_cv>
 ${existingCvJson}
@@ -47,7 +76,9 @@ TAILOR MODE: rewrite the existing CV above so it mirrors this job description. K
 ${profileJson}
 </candidate_profile>
 
-<job_description_structured>
+${CHECKLIST_RULES}
+
+${keywordBlock(requirements)}<job_description_structured>
 ${jdJson}
 </job_description_structured>
 

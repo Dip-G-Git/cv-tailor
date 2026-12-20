@@ -5,9 +5,15 @@ import { callStructured } from "@/lib/llm";
 import { modelsFor, releasePremiumCv } from "@/lib/plans";
 import { buildGenerateUserMessage, GENERATE_CV_SYSTEM } from "@/lib/prompts/generateCv";
 import { rateLimit } from "@/lib/rateLimit";
-import { pruneSkillsToJd } from "@/lib/jdMatch";
+import { jdRequirements, pruneSkillsToJd } from "@/lib/jdMatch";
 import { enforceFidelity, validateCv } from "@/lib/rules";
 import { CandidateProfileSchema, GeneratedCVSchema, JDProfileSchema, TailoredCVSchema } from "@/lib/schemas";
+import { runChecks } from "@/lib/cvChecks";
+import { buildFixupMessage, failingChecks, fixupProblems } from "@/lib/cvFixup";
+import type { TailoredCV } from "@/lib/schemas";
+
+/** Fix-up passes after the first draft. Each one only replaces the CV if it has fewer problems. */
+const MAX_FIXUP_PASSES = 2;
 
 const BodySchema = z.object({
   profile: CandidateProfileSchema,
@@ -38,6 +44,7 @@ export async function POST(request: Request) {
       JSON.stringify(jd, null, 2),
       jdRaw,
       baseCv ? JSON.stringify({ ...baseCv, layout: undefined }, null, 2) : undefined,
+      jdRequirements(jd),
     );
 
     let cv = await callStructured({
@@ -67,8 +74,41 @@ ${violations.map((v) => `- ${v}`).join("\n")}`,
     }
 
     // Unrelated skills are removed deterministically, so the result never depends on the model remembering.
-    const { cv: pruned } = pruneSkillsToJd(enforceFidelity(cv, profile), jd, jdRaw);
-    return Response.json({ cv: pruned, warnings: violations });
+    const finish = (draft: TailoredCV) => pruneSkillsToJd(enforceFidelity(draft, profile), jd, jdRaw).cv;
+    let best = finish(cv);
+    let bestChecks = runChecks(best, jd);
+    let bestViolations = violations;
+
+    // Fix-up passes: send back what still fails the checklist, and keep the result only if it has fewer problems.
+    for (let pass = 0; pass < MAX_FIXUP_PASSES; pass++) {
+      const problems = fixupProblems(best, jd, bestChecks, bestViolations);
+      if (problems.length === 0) break;
+      const bestScore = problems.length;
+      let next: TailoredCV;
+      try {
+        next = finish(
+          await callStructured({
+            model: models.write,
+            system: GENERATE_CV_SYSTEM,
+            user: buildFixupMessage(baseMessage, best, problems),
+            schema: GeneratedCVSchema,
+          }),
+        );
+      } catch {
+        // A failed fix-up keeps the draft the user would otherwise have got.
+        break;
+      }
+      const nextViolations = validateCv(next, profile);
+      const nextChecks = runChecks(next, jd);
+      const nextScore = fixupProblems(next, jd, nextChecks, nextViolations).length;
+      if (nextScore >= bestScore) break;
+      best = next;
+      bestChecks = nextChecks;
+      bestViolations = nextViolations;
+    }
+
+    const warnings = [...bestViolations, ...failingChecks(bestChecks)];
+    return Response.json({ cv: best, warnings });
   } catch (err) {
     // The generation failed, so give back the free month's Sonnet CV.
     if (premiumMonth) await releasePremiumCv(user.userId, premiumMonth).catch(() => undefined);
