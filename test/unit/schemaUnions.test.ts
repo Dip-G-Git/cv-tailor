@@ -43,6 +43,31 @@ function unionParams(node: JsonNode, path = "", out: string[] = []): string[] {
   return out;
 }
 
+/**
+ * The API also rejects a strict schema whose compiled grammar is "too large". Its size grows
+ * with the number of schema nodes (objects, arrays, enums, anyOf). Refine is too big for strict
+ * mode, so it is sent through callJson (plain text + zod) and is not in this list.
+ */
+const STRICT_NODE_BUDGET = 50;
+const STRICT_SCHEMAS = Object.keys(API_SCHEMAS).filter((n) => n !== "RefineLlmOutputSchema");
+
+function nodeCount(node: JsonNode): number {
+  let n = 1;
+  for (const child of Object.values(node.properties ?? {})) n += nodeCount(child);
+  if (node.items) n += nodeCount(node.items);
+  for (const key of ["anyOf", "allOf", "oneOf"] as const) for (const s of node[key] ?? []) n += nodeCount(s);
+  return n;
+}
+
+describe("strict grammar size per API schema", () => {
+  for (const name of STRICT_SCHEMAS) {
+    it(`${name} stays under the strict node budget`, () => {
+      const json = zodOutputFormat(API_SCHEMAS[name]).schema as JsonNode;
+      expect(nodeCount(json)).toBeLessThanOrEqual(STRICT_NODE_BUDGET);
+    });
+  }
+});
+
 describe("union-typed parameters per API schema", () => {
   for (const [name, schema] of Object.entries(API_SCHEMAS)) {
     it(`${name} stays under the union budget`, () => {

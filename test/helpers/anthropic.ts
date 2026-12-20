@@ -9,7 +9,7 @@ import { vi } from "vitest";
  */
 export type AiReply = { parsed: unknown; stop_reason?: string } | { raw: string } | { error: unknown };
 
-export type AiCall = { method: "parse" | "stream"; params: any };
+export type AiCall = { method: "parse" | "stream" | "create"; params: any };
 
 const queue: AiReply[] = [];
 export const aiCalls: AiCall[] = [];
@@ -34,6 +34,14 @@ export async function installAiMock() {
     if ("error" in reply) throw reply.error;
     if ("raw" in reply) throw new Error("parse() got a raw reply; use parsed.");
     return { parsed_output: reply.parsed, stop_reason: reply.stop_reason ?? "end_turn" };
+  }) as never);
+
+  // Plain-text JSON calls (callJson) use messages.create; the reply is the raw text.
+  vi.spyOn(Messages.prototype, "create").mockImplementation((async (params: unknown) => {
+    const reply = next("create", params);
+    if ("error" in reply) throw reply.error;
+    if (!("raw" in reply)) throw new Error("create() got a parsed reply; use raw.");
+    return { content: [{ type: "text", text: reply.raw }], stop_reason: "end_turn" };
   }) as never);
 
   vi.spyOn(Messages.prototype, "stream").mockImplementation(((params: unknown) => {
