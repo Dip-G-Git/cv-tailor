@@ -2,7 +2,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/db/applications";
 import { errorResponse } from "@/lib/apiError";
 import { finalizeChatResult } from "@/lib/chatResult";
-import { callStructured } from "@/lib/llm";
+import { callJson } from "@/lib/llm";
 import { modelsFor } from "@/lib/plans";
 import { buildRefineUserMessage, REFINE_CV_SYSTEM } from "@/lib/prompts/refineCv";
 import { rateLimit } from "@/lib/rateLimit";
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
       pageCount,
     );
 
-    const llmResult = await callStructured({
+    const llmResult = await callJson({
       model: models.write,
       system: REFINE_CV_SYSTEM,
       user: baseMessage,
