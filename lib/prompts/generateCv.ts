@@ -1,7 +1,7 @@
 // CV generation system prompt. Edit this file to tune tone, bullet counts, etc.
 // The candidate profile and JD are passed in the user message (see buildGenerateUserMessage).
 
-import { CLICHES } from "../cvChecks";
+import { CLICHES, JARGON } from "../cvChecks";
 
 export const GENERATE_CV_SYSTEM = `You are an expert technical recruiter and ATS-optimization CV writer specializing in IT roles.
 
@@ -42,7 +42,8 @@ export const CHECKLIST_RULES = `CHECKLIST (every item is checked after you answe
 - Skills: at least 8 skills, JD-matching first.
 - Bullets: each is 8-32 words. Start each with a strong action verb. No more than 2 bullets may start with the same verb. Never start with "Responsible for", "Worked on", "Helped", "Assisted", "Duties", "Tasked with", "Involved in", "Participated in", "Handled" or "Various".
 - Bullets: no first-person words (I, my, me). Use an implied subject.
-- Words to avoid: ${CLICHES.join(", ")}.
+- Plain English: write like you would explain the work to a colleague. Short sentences, common everyday words, one idea per bullet. Use "used" not "utilize", "built" not "architected", "led" not "spearheaded".
+- Words to avoid: ${[...CLICHES, ...JARGON].join(", ")}.
 - Metrics: only the quantified bullets have numbers, and each one states its measurement method in the text.`;
 
 /** Turns the JD requirements into a keyword list the first draft must cover where the candidate allows. */
