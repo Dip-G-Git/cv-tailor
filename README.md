@@ -38,6 +38,12 @@ Generate a CV tailored to a job description from your existing CV (or manually e
 **API protection**
 - Per-IP rate limiting and consistent API error handling
 
+## Requirements
+
+- **Node.js 22** (LTS). The version is pinned in `.nvmrc` and `.node-version`, so `nvm use` or `fnm use` picks it up. The test dependency `jsdom` needs Node `^22.22.2`, `^24.15.0` or `>=26`.
+- **npm 10 or newer** (ships with Node 22).
+- `.npmrc` sets `engine-strict=true`, so `npm install` fails with a clear error on an unsupported Node or npm version instead of failing later.
+
 ## Setup
 
 ```bash
