@@ -1,4 +1,5 @@
 import { stripBold } from "./layout";
+import { termPresent } from "./termMatch";
 import type { CandidateProfile, CheckResult, JDProfile, TailoredCV } from "./schemas";
 
 /** Weights of the overall score. Rule-based checks feed the four measurable categories. */
@@ -67,10 +68,10 @@ export function runChecks(cv: TailoredCV, jd: JDProfile): CheckResult[] {
 
   // ATS keywords
   const kws = [...new Set([...jd.mustHaveSkills, ...jd.keywords].map((k) => k.trim()).filter(Boolean))];
-  const missing = kws.filter((k) => !text.includes(k.toLowerCase()));
+  const missing = kws.filter((k) => !termPresent(text, k));
   const covered = kws.length ? (kws.length - missing.length) / kws.length : 1;
   add("ATS keywords", "JD keywords present (target 85%+)", covered >= 0.85, `${Math.round(covered * 100)}% covered${missing.length ? `; missing: ${missing.slice(0, 8).join(", ")}` : ""}`);
-  const mustMissing = jd.mustHaveSkills.filter((k) => !text.includes(k.toLowerCase()));
+  const mustMissing = jd.mustHaveSkills.filter((k) => !termPresent(text, k));
   add("ATS keywords", "All must-have skills appear", mustMissing.length === 0, mustMissing.length ? `Missing: ${mustMissing.join(", ")}` : "All present");
   const titleWords = words(jd.jobTitle.toLowerCase()).filter((w) => w.length > 3);
   const head = `${cv.headline ?? ""} ${cv.summary}`.toLowerCase();
@@ -99,10 +100,10 @@ export function runChecks(cv: TailoredCV, jd: JDProfile): CheckResult[] {
 
   // Skills fit (rule-based, replaces the AI skills review)
   const must = jd.mustHaveSkills.map((s) => s.trim()).filter(Boolean);
-  const mustHit = must.filter((k) => text.includes(k.toLowerCase())).length;
+  const mustHit = must.filter((k) => termPresent(text, k)).length;
   add("Skills fit", "Covers 80%+ of must-have skills", must.length === 0 || mustHit / must.length >= 0.8, `${mustHit} of ${must.length} must-have skills`);
   const nice = jd.niceToHaveSkills.map((s) => s.trim()).filter(Boolean);
-  const niceHit = nice.filter((k) => text.includes(k.toLowerCase())).length;
+  const niceHit = nice.filter((k) => termPresent(text, k)).length;
   add("Skills fit", "Covers 50%+ of nice-to-have skills", nice.length === 0 || niceHit / nice.length >= 0.5, `${niceHit} of ${nice.length} nice-to-have skills`);
 
   // Experience relevance (rule-based, replaces the AI experience review)
