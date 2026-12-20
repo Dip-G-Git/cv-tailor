@@ -22,7 +22,7 @@ describe("callJson", () => {
     expect(out).toEqual({ reply: "done", changed: true });
 
     const call = aiCalls[0];
-    expect(call.method).toBe("create");
+    expect(call.method).toBe("stream");
     expect(call.params.output_config).toBeUndefined();
     expect(JSON.stringify(call.params.system)).toContain("JSON Schema");
     expect(userText(call)).toContain("make it shorter");
