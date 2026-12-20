@@ -66,7 +66,7 @@ describe("callStructured", () => {
 
     const params = aiCalls[0].params;
     expect(params.model).toBe("m-1");
-    expect(params.max_tokens).toBe(16000);
+    expect(params.max_tokens).toBe(32000);
     expect(params.system).toEqual([{ type: "text", text: "SYS", cache_control: { type: "ephemeral" } }]);
     expect(params.messages).toEqual([{ role: "user", content: "hi" }]);
     expect(params.output_config.effort).toBe("medium");
@@ -171,5 +171,23 @@ describe("a generated CV is accepted as the structured output", () => {
     queueAi({ parsed: cv });
     const { GeneratedCVSchema } = await import("@/lib/schemas");
     await expect(llm.callStructured({ system: "S", user: "U", schema: GeneratedCVSchema })).resolves.toEqual(cv);
+  });
+});
+
+describe("cut-off structured replies", () => {
+  it("turns the SDK's unparsable-reply error into a clear 502, not the raw SDK message", async () => {
+    const Anthropic = (await import("@anthropic-ai/sdk")).default;
+    queueAi({ error: new Anthropic.AnthropicError("Failed to parse structured output: SyntaxError: Unterminated string in JSON at position 13157") });
+    const { GeneratedCVSchema } = await import("@/lib/schemas");
+    const err = await llm.callStructured({ system: "S", user: "U", schema: GeneratedCVSchema }).catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 502 });
+    expect((err as Error).message).toMatch(/cut off/);
+    expect((err as Error).message).not.toMatch(/Unterminated|Failed to parse/);
+  });
+
+  it("gives structured calls the 32k output budget, matching streaming", async () => {
+    queueAi({ parsed: { answer: "x" } });
+    await llm.callStructured({ system: "S", user: "U", schema: z.object({ answer: z.string() }) });
+    expect(aiCalls.at(-1)?.params.max_tokens).toBe(32000);
   });
 });
