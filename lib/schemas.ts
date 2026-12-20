@@ -177,9 +177,12 @@ export const RefineOutputSchema = z.object({
   cv: TailoredCVSchema.optional(),
 });
 
-// The API caps a request schema at 24 optional parameters. The full RefineOutputSchema
-// has 28 (mostly layout fields), so the model gets a variant where every layout field is
-// required-but-nullable (nullable doesn't count). Nulls are stripped by stripLayoutNulls.
+// The API caps a request schema at 24 optional parameters and 16 union-typed parameters
+// (nullable fields count as unions). The full RefineOutputSchema has 28 optional fields,
+// so the model gets a variant where every layout field is required-but-nullable.
+// Nulls are stripped by stripLayoutNulls. sectionTitles is a plain object of strings
+// ("" = keep the default heading) so its five fields don't add five more unions.
+// Keep this under LLM_UNION_PARAM_BUDGET; see test/unit/schemaUnions.test.ts.
 const LlmLayoutSchema = z.object({
   pageSize: LayoutSchema.shape.pageSize.unwrap().nullable(),
   fontFamily: LayoutSchema.shape.fontFamily.unwrap().nullable(),
@@ -191,15 +194,13 @@ const LlmLayoutSchema = z.object({
   maxPages: z.number().nullable(),
   sectionOrder: z.array(z.string()).nullable(),
   hiddenSections: z.array(z.string()).nullable(),
-  sectionTitles: z
-    .object({
-      summary: z.string().nullable(),
-      skills: z.string().nullable(),
-      experience: z.string().nullable(),
-      education: z.string().nullable(),
-      certifications: z.string().nullable(),
-    })
-    .nullable(),
+  sectionTitles: z.object({
+    summary: z.string(),
+    skills: z.string(),
+    experience: z.string(),
+    education: z.string(),
+    certifications: z.string(),
+  }),
 });
 
 /** Schema sent to the model for chat refinement (see note above). */
@@ -207,7 +208,10 @@ export const RefineLlmOutputSchema = RefineOutputSchema.extend({
   cv: TailoredCVSchema.extend({ layout: LlmLayoutSchema.nullable() }).optional(),
 });
 
-/** Converts the model's nullable layout back into a normal Layout (null → absent). */
+/**
+ * Converts the model's nullable layout back into a normal Layout: null and "" (an unset
+ * section title) are dropped. If nothing is left, the layout is absent so the CV keeps its own.
+ */
 export function stripLayoutNulls(
   out: z.infer<typeof RefineLlmOutputSchema>,
 ): z.infer<typeof RefineOutputSchema> {
@@ -216,11 +220,19 @@ export function stripLayoutNulls(
   const clean = (o: object): Record<string, unknown> =>
     Object.fromEntries(
       Object.entries(o).flatMap(([k, v]) =>
-        v === null ? [] : [[k, v && typeof v === "object" && !Array.isArray(v) ? clean(v) : v]],
+        v === null || v === "" ? [] : [[k, v && typeof v === "object" && !Array.isArray(v) ? clean(v) : v]],
       ),
     );
-  return { ...out, cv: { ...rest, layout: layout ? (clean(layout) as Layout) : undefined } };
+  const cleaned = layout ? clean(layout) : {};
+  if (cleaned.sectionTitles && Object.keys(cleaned.sectionTitles as object).length === 0) delete cleaned.sectionTitles;
+  const hasLayout = Object.keys(cleaned).length > 0;
+  return { ...out, cv: { ...rest, layout: hasLayout ? (cleaned as Layout) : undefined } };
 }
+
+/**
+ * The API rejects a request with more than 16 union-typed parameters. Keep headroom below that.
+ */
+export const LLM_UNION_PARAM_BUDGET = 12;
 
 // --- CV scoring and JD gap analysis ---
 
