@@ -19,6 +19,12 @@ export function modelsForPlan(plan: "free" | "paid"): { parse: string; write: st
 
 const client = new Anthropic();
 
+/**
+ * Output budget per call. Structured replies (a whole CV, or a refine with its CV and
+ * documents) can be long, and the 16k limit cut some of them off. Matches the streaming default.
+ */
+export const MAX_OUTPUT_TOKENS = 32000;
+
 export class LlmError extends Error {
   constructor(
     message: string,
@@ -40,6 +46,12 @@ function toLlmError(err: unknown): unknown {
   if (err instanceof Anthropic.APIError) {
     return new LlmError(`AI service error (${err.status ?? "network"}): ${err.message}`);
   }
+  // The SDK throws this (not an APIError) when the reply is not valid JSON, which is what a
+  // reply cut off at max_tokens looks like. Its own message is not useful to the user.
+  if (err instanceof Anthropic.AnthropicError && /Failed to parse structured output/.test(err.message)) {
+    console.error("[llm] structured output did not parse:", err.message);
+    return new LlmError("The AI's reply was cut off before it finished. Try again, or make the input shorter.", 502);
+  }
   if (err instanceof Error && /authentication method/i.test(err.message)) {
     return new LlmError("ANTHROPIC_API_KEY is not set. Add it to .env.local and restart the server.", 500);
   }
@@ -58,7 +70,7 @@ function checkStopReason(stopReason: Anthropic.Message["stop_reason"]) {
 function requestParams<T extends z.ZodType>(opts: { system: string; user: UserContent; schema: T; maxTokens?: number; model?: string }) {
   return {
     model: opts.model ?? WRITE_MODEL,
-    max_tokens: opts.maxTokens ?? 16000,
+    max_tokens: opts.maxTokens ?? MAX_OUTPUT_TOKENS,
     // The system prompt is identical across requests, so cache it.
     system: [{ type: "text" as const, text: opts.system, cache_control: { type: "ephemeral" as const } }],
     messages: [{ role: "user" as const, content: opts.user }],
@@ -119,7 +131,7 @@ export async function callJson<T extends z.ZodType>(opts: {
     try {
       response = await client.messages.create({
         model: opts.model ?? WRITE_MODEL,
-        max_tokens: opts.maxTokens ?? 16000,
+        max_tokens: opts.maxTokens ?? MAX_OUTPUT_TOKENS,
         system: [{ type: "text" as const, text: system, cache_control: { type: "ephemeral" as const } }],
         messages,
       });
@@ -161,7 +173,7 @@ export async function streamStructured<T extends z.ZodType>(opts: {
 }): Promise<z.infer<T>> {
   let message;
   try {
-    const stream = client.messages.stream(requestParams({ ...opts, maxTokens: opts.maxTokens ?? 32000 }), {
+    const stream = client.messages.stream(requestParams({ ...opts, maxTokens: opts.maxTokens ?? MAX_OUTPUT_TOKENS }), {
       signal: opts.signal,
     });
     let buffer = "";
