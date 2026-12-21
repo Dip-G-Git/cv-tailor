@@ -3,7 +3,10 @@
  * replaced before launch: there are no real testimonials, no real video and no real customers yet.
  */
 
-/** Set to an MP4 URL or an embed URL (YouTube, Vimeo, Loom) to replace the animated walkthrough. */
+/** Set to a YouTube embed URL (https://www.youtube-nocookie.com/embed/VIDEO_ID) to show the product video. */
+export const YOUTUBE_EMBED_URL = "";
+
+/** Set to an MP4 URL or an embed URL to play in the product tour dialog instead of the animated walkthrough. */
 export const PROMO_VIDEO_URL = "";
 
 export const PRICING = [

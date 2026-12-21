@@ -37,10 +37,16 @@ describe("LandingPage (one screen)", () => {
     expect((screen.getByRole("button", { name: "Create job-matched CV" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("shows the empty job row with its actions disabled", () => {
+  it("hides the job list while it is empty and says so", () => {
     render(<LandingPage signInAction={vi.fn()} />);
-    expect((screen.getByRole("button", { name: "Apply Job" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole("button", { name: "Word" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("region", { name: "Your jobs" })).toBeNull();
+    expect(screen.getByText(/The job list appears here once you add a job/)).toBeTruthy();
+  });
+
+  it("shows the product video slot and a marked testimonial", () => {
+    render(<LandingPage signInAction={vi.fn()} />);
+    expect(screen.getByText(/Product walkthrough · YouTube video/)).toBeTruthy();
+    expect(screen.getByText("Placeholder testimonial")).toBeTruthy();
   });
 
   it("enables the open link and create button once a job URL is typed", () => {
