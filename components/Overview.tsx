@@ -21,12 +21,12 @@ type Props = {
  * The CV list: one row per CV. A record's role, company and URL are shared by all of its CVs,
  * so editing them on one row updates the others for the same role.
  */
-export function Overview({ apps, onOpenCv, onNew, onEdit, onRenameCv, onDuplicateCv, onDeleteCv }: Props) {
+export function Overview({ apps, onOpenCv, onNew, onEdit, onRenameCv, onDuplicateCv, onDeleteCv, fullWidth = false }: Props & { fullWidth?: boolean }) {
   const sorted = [...apps].sort((a, b) => b.updatedAt - a.updatedAt);
   const rows = sorted.flatMap((app) => listCvs(app.session).map((cv) => ({ app, cv })));
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6">
+    <div className={`${fullWidth ? "w-full" : "mx-auto max-w-6xl"} flex flex-col gap-6`}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-3xl font-semibold tracking-tight text-slate-900">My CVs</h2>
