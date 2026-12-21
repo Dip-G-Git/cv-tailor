@@ -10,3 +10,90 @@ body {
   background: #ffffff;
   color: #222222;
 }
+
+/* Landing page motion. Everything here is CSS only and is switched off for reduced motion below. */
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.reveal-in {
+  opacity: 1;
+  transform: none;
+}
+
+@keyframes landing-rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+.landing-rise {
+  animation: landing-rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes landing-blob {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(40px, 30px) scale(1.08); }
+}
+.landing-blob { animation: landing-blob 14s ease-in-out infinite; }
+.landing-blob-slow { animation: landing-blob 22s ease-in-out infinite reverse; }
+
+.landing-gradient {
+  background: linear-gradient(120deg, #15803d, #16a34a, #10b981, #15803d);
+  background-size: 300% 300%;
+  animation: landing-gradient 12s ease infinite;
+}
+@keyframes landing-gradient {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+/* Walkthrough: four frames, each on screen for 3 seconds of a 12-second loop. */
+.cv-frame {
+  opacity: 0;
+  animation: cv-frame 12s infinite;
+}
+@keyframes cv-frame {
+  0% { opacity: 0; transform: translateY(12px); }
+  4% { opacity: 1; transform: none; }
+  24% { opacity: 1; transform: none; }
+  29% { opacity: 0; transform: translateY(-12px); }
+  100% { opacity: 0; }
+}
+.cv-bar {
+  width: 0;
+  transform-origin: left;
+  animation: cv-bar 3s ease-out infinite;
+}
+@keyframes cv-bar {
+  0% { width: 0; }
+  60%, 100% { width: 100%; }
+}
+.cv-ring {
+  background: conic-gradient(#16a34a 0 87%, #e2e8f0 87% 100%);
+  animation: cv-spin-in 1s ease-out both;
+}
+@keyframes cv-spin-in {
+  from { transform: rotate(-90deg) scale(0.9); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+  .cv-frame:nth-child(2) {
+    opacity: 1;
+  }
+  .cv-bar {
+    width: 60%;
+  }
+}
