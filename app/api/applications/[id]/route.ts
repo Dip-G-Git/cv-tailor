@@ -20,6 +20,7 @@ export async function PUT(request: Request, { params }: Ctx) {
     const values = {
       label: body.label,
       url: body.url,
+      company: body.company ?? "",
       session: body.session,
       updatedAt: new Date(body.updatedAt),
     };

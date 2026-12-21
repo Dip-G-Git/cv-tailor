@@ -15,6 +15,7 @@ export const MAX_BODY_BYTES = 2_000_000;
 export const AppUpsertSchema = z.object({
   label: z.string().max(300),
   url: z.string().max(2000),
+  company: z.string().max(300).optional(),
   createdAt: z.number().int().positive(),
   updatedAt: z.number().int().positive(),
   session: z.record(z.string(), z.unknown()),

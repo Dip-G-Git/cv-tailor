@@ -99,6 +99,8 @@ export function deleteActiveCv(s: Session): Session {
 export type AppRecord = {
   id: string;
   label: string;
+  /** Company the role is with. Optional for records saved before this field existed. */
+  company?: string;
   url: string;
   createdAt: number;
   updatedAt: number;
@@ -125,6 +127,39 @@ export const initialSession = (): Session => ({
 export function newRecord(session: Session = initialSession()): AppRecord {
   const now = Date.now();
   return { id: crypto.randomUUID(), label: "", url: "", createdAt: now, updatedAt: now, session };
+}
+
+/** The version shown for one CV of a record (the active CV or a parked one). */
+export function cvVersion(s: Session, cvId: string): TailoredCV | null {
+  if (cvId === activeSlot(s).id) return s.history[s.historyIndex] ?? null;
+  const slot = (s.otherCvs ?? []).find((c) => c.id === cvId);
+  return slot ? (slot.history[slot.historyIndex] ?? null) : null;
+}
+
+/** Adds a parked copy of one CV of the record. The active CV does not change. */
+export function duplicateCvById(s: Session, cvId: string, name: string): Session {
+  const current = cvVersion(s, cvId);
+  const slot: CvSlot = {
+    id: crypto.randomUUID(),
+    name,
+    history: current ? [current] : [],
+    historyIndex: current ? 0 : -1,
+    chat: [],
+    warnings: [],
+    scoreAfter: null,
+  };
+  return { ...s, otherCvs: [...(s.otherCvs ?? []), slot] };
+}
+
+export function renameCvById(s: Session, cvId: string, name: string): Session {
+  if (cvId === activeSlot(s).id) return { ...s, cvName: name };
+  return { ...s, otherCvs: (s.otherCvs ?? []).map((c) => (c.id === cvId ? { ...c, name } : c)) };
+}
+
+/** Removes one CV from the record. Deleting the record's last CV is the caller's job (delete the record). */
+export function removeCvById(s: Session, cvId: string): Session {
+  if (cvId === activeSlot(s).id) return deleteActiveCv(s);
+  return { ...s, otherCvs: (s.otherCvs ?? []).filter((c) => c.id !== cvId) };
 }
 
 export function currentCv(app: AppRecord): TailoredCV | null {

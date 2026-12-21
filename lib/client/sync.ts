@@ -21,11 +21,11 @@ export async function fetchApps(): Promise<AppRecord[]> {
 }
 
 export async function putApp(app: AppRecord): Promise<void> {
-  const { id, label, url, createdAt, updatedAt, session } = app;
+  const { id, label, url, company, createdAt, updatedAt, session } = app;
   const res = await fetch(`/api/applications/${id}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ label, url, createdAt, updatedAt, session }),
+    body: JSON.stringify({ label, url, company: company ?? "", createdAt, updatedAt, session }),
   });
   if (!res.ok) throw new Error(`Save failed (${res.status}).`);
 }

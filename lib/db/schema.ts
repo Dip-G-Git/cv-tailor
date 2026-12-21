@@ -18,6 +18,13 @@ export const userPlans = pgTable("user_plans", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** The candidate details the user edits on the profile page (name, phone, location, LinkedIn). */
+export const userProfiles = pgTable("user_profiles", {
+  userId: text("user_id").primaryKey(),
+  details: jsonb("details").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** One job application: label, job URL and the whole working session (profile, JD, CV history, chat, scores). */
 export const applications = pgTable(
   "applications",
@@ -27,6 +34,8 @@ export const applications = pgTable(
     userId: text("user_id").notNull(),
     label: text("label").notNull().default(""),
     url: text("url").notNull().default(""),
+    /** Company the role is with (shared by all CVs of the same record). */
+    company: text("company").notNull().default(""),
     session: jsonb("session").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

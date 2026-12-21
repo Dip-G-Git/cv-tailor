@@ -62,11 +62,18 @@ describe("applications API (real Postgres)", () => {
     expect(listed.apps[0]).toEqual({
       id: ID,
       label: "Acme – Frontend Engineer",
+      company: "",
       url: "https://jobs.example.com/123",
       createdAt: Date.parse("2026-12-01T10:00:00Z"),
       updatedAt: Date.parse("2026-12-02T10:00:00Z"),
       session: { step: 2, jdRaw: "We need React", history: [] },
     });
+  });
+
+  it("saves the company name with the application", async () => {
+    await upsert(ID, baseBody({ company: "Acme Ltd" }));
+    const [app] = (await (await GET()).json()).apps;
+    expect(app.company).toBe("Acme Ltd");
   });
 
   it("updates an existing application and keeps its original creation time", async () => {

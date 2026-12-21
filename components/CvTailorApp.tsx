@@ -6,8 +6,11 @@ import {
   addCv,
   deleteActiveCv,
   displayLabel,
+  duplicateCvById,
   listCvs,
+  removeCvById,
   renameCv,
+  renameCvById,
   switchCv,
   initialSession,
   newRecord,
@@ -26,7 +29,8 @@ import type { CandidateProfile, ScoreReport, TailoredCV } from "@/lib/schemas";
 import { ScoreBadge, ScoreView } from "./ScoreView";
 import { ChatPanel, type ChatMessage } from "./ChatPanel";
 import { Overview } from "./Overview";
-import { AccountMenu, type AccountUser, FullScreenLoader, loadProfileDetails, ProfilePage, type ProfileDetails, saveProfileDetails } from "./Account";
+import { AccountMenu, type AccountUser, clearLocalProfileDetails, defaultProfileDetails, FullScreenLoader, ProfilePage, type ProfileDetails, readLocalProfileDetails } from "./Account";
+import { fetchProfileDetails, saveProfileDetails } from "@/lib/client/profile";
 import { CvEditor } from "./CvEditor";
 import { JdStep, TagList } from "./JdStep";
 import { LayoutPanel } from "./LayoutPanel";
@@ -47,7 +51,28 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
   const [busyText, setBusyText] = useState<string | null>(null);
   const [showLayout, setShowLayout] = useState(false);
   const [scoring, setScoring] = useState(false);
-  const [details, setDetails] = useState<ProfileDetails>(() => loadProfileDetails(user));
+  const [details, setDetails] = useState<ProfileDetails>(() => defaultProfileDetails(user));
+  // Profile details live on the account. A copy from the old browser-only version is moved over once.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        let saved = await fetchProfileDetails();
+        const local = readLocalProfileDetails();
+        if (!saved && local) {
+          await saveProfileDetails(local);
+          clearLocalProfileDetails();
+          saved = local;
+        }
+        if (!cancelled && saved) setDetails(saved);
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : "Could not load your profile.");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   /** Real page count of the current CV's PDF export (null while measuring). */
   const [pageCount, setPageCount] = useState<number | null>(null);
 
@@ -122,21 +147,54 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
       apps: st.apps.map((a) => (a.id === st.activeId ? { ...a, updatedAt: Date.now(), session: fn(a.session) } : a)),
     }));
   /** Edits a record's role name, job URL and CV name (the CV name lives in the session). */
-  const patchApp = (id: string, patch: { label?: string; url?: string; cvName?: string }) =>
+  const patchApp = (id: string, patch: { label?: string; url?: string; company?: string }) =>
     setStore((st) => ({
       ...st,
-      apps: st.apps.map((a) => {
-        if (a.id !== id) return a;
-        const { cvName, ...rest } = patch;
-        const session = cvName !== undefined ? { ...a.session, cvName: cvName || undefined } : a.session;
-        return { ...a, ...rest, session, updatedAt: Date.now() };
-      }),
+      apps: st.apps.map((a) => (a.id === id ? { ...a, ...patch, updatedAt: Date.now() } : a)),
+    }));
+  /** Changes one record's working session (its CVs). */
+  const updateSession = (id: string, fn: (s: Session) => Session) =>
+    setStore((st) => ({
+      ...st,
+      apps: st.apps.map((a) => (a.id === id ? { ...a, updatedAt: Date.now(), session: fn(a.session) } : a)),
     }));
   const busy = generating || refining;
 
   function openApp(id: string) {
     setError(null);
     setStore((st) => ({ ...st, activeId: id, view: "work" }));
+  }
+  /** Opens one CV of a record in the editor, making it the active CV. */
+  function openCv(id: string, cvId: string) {
+    setError(null);
+    setStore((st) => ({
+      ...st,
+      activeId: id,
+      view: "work",
+      apps: st.apps.map((a) => {
+        if (a.id !== id) return a;
+        const active = listCvs(a.session).find((c) => c.active)?.id;
+        return active === cvId ? a : { ...a, session: switchCv(a.session, cvId) };
+      }),
+    }));
+  }
+  function duplicateCv(id: string, cvId: string) {
+    const app = store.apps.find((a) => a.id === id);
+    const source = app && listCvs(app.session).find((c) => c.id === cvId);
+    if (!source) return;
+    const name = prompt("Name for the copy?", `${source.name} copy`);
+    if (name?.trim()) updateSession(id, (s) => duplicateCvById(s, cvId, name.trim()));
+  }
+  function renameCvRow(id: string, cvId: string, name: string) {
+    updateSession(id, (s) => renameCvById(s, cvId, name));
+  }
+  /** Deletes one CV. The record's last CV deletes the whole record. */
+  function deleteCv(id: string, cvId: string) {
+    const app = store.apps.find((a) => a.id === id);
+    if (!app) return;
+    if (listCvs(app.session).length <= 1) return deleteApp(id);
+    const name = listCvs(app.session).find((c) => c.id === cvId)?.name ?? "this CV";
+    if (confirm(`Delete "${name}"?`)) updateSession(id, (s) => removeCvById(s, cvId));
   }
   /** New record from the overview: with a parsed old CV, or blank to enter details by hand. */
   function createApp(profile?: CandidateProfile) {
@@ -519,9 +577,13 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
           <ProfilePage
             user={user}
             details={details}
-            onSave={(d) => {
-              saveProfileDetails(d);
+            onSave={async (d) => {
               setDetails(d);
+              try {
+                await saveProfileDetails(d);
+              } catch (e) {
+                setError(e instanceof Error ? e.message : "Could not save your profile.");
+              }
             }}
             onBack={() => setStore((st) => ({ ...st, view: "overview" }))}
             onClearAll={clearAll}
@@ -531,10 +593,12 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
         {store.view === "overview" && (
           <Overview
             apps={store.apps}
-            onOpen={openApp}
             onNew={() => createApp()}
-            onDelete={deleteApp}
+            onOpenCv={openCv}
             onEdit={patchApp}
+            onRenameCv={renameCvRow}
+            onDuplicateCv={duplicateCv}
+            onDeleteCv={deleteCv}
           />
         )}
 
@@ -609,7 +673,7 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
               <Button
                 onClick={() => generate()}
                 disabled={!session.jd || generating || !profileReady}
-                className="px-8 py-3 text-base"
+                className="w-full max-w-xl px-8 py-3 text-base"
               >
                 {generating ? "Creating your CV…" : "Create CV"}
               </Button>
