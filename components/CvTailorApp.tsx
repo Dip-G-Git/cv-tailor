@@ -683,7 +683,7 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
               onScoreBefore={(scoreBefore) => update({ scoreBefore })}
               hideNav
             />
-            <div className="flex flex-col items-center gap-2 pb-8">
+            <div className="flex flex-col items-start gap-2 pb-8">
               <Button
                 onClick={() => generate()}
                 disabled={!session.jd || generating || !profileReady}
@@ -730,6 +730,13 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
 
             <section className="flex flex-col gap-3">
               <div className="flex flex-wrap items-center justify-end gap-2">
+                <Button
+                  variant={showLayout ? "primary" : "secondary"}
+                  onClick={() => setShowLayout(!showLayout)}
+                  title="Change the page's font, size, spacing, margins and section order"
+                >
+                  Layout &amp; spacing
+                </Button>
                 <Button variant="secondary" disabled={busy} onClick={() => pushVersion(cv)} title="Adds a restore point to this CV's history">
                   Save version
                 </Button>
@@ -820,9 +827,6 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
                     Fit to {maxPages} page{maxPages > 1 ? "s" : ""}
                   </Button>
                 )}
-                <Button variant={showLayout ? "primary" : "secondary"} onClick={() => setShowLayout(!showLayout)}>
-                  Layout
-                </Button>
                 <Button variant="secondary" onClick={() => generate(cv)} disabled={generating} title="Rewrite this CV to mirror the JD: JD wording, relevant skills first, unrelated skills removed. Facts are kept.">
                   {generating ? "Tailoring…" : "Tailor to JD"}
                 </Button>
