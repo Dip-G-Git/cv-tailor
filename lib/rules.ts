@@ -21,12 +21,17 @@ export function validateCv(
 
   const bullets = cv.experience.flatMap((e) => e.bullets);
   const quantified = bullets.filter((b) => b.isQuantified);
-  // If the user specified quantification for any role, their per-role choices replace the default "exactly 2" rule.
+  // If the user specified quantification for any role, their per-role choices replace the default "at most 2 per role" rule.
   const perRoleQuant = profile.experience.some((e) => e.quantifiedCount !== undefined);
   if (!perRoleQuant) {
-    if (quantified.length !== 2) {
-      errors.push(`Exactly 2 bullets must have isQuantified = true (got ${quantified.length}).`);
-    }
+    cv.experience.forEach((role, i) => {
+      const n = role.bullets.filter((b) => b.isQuantified).length;
+      if (n > 2) {
+        const src = profile.experience[i];
+        const name = src ? `${src.jobTitle || "role"} at ${src.company || "company"}` : `Role ${i + 1}`;
+        errors.push(`${name} has ${n} quantified bullets. The limit is 2 per role.`);
+      }
+    });
   }
   // Per-role requirements only make sense when CV roles line up with profile roles.
   if (checkRoleCount && cv.experience.length === profile.experience.length) {
@@ -53,7 +58,7 @@ export function validateCv(
   for (const b of bullets) {
     if (!b.isQuantified && OUTCOME_NUMBER.test(b.text)) {
       errors.push(
-        `Only the 2 quantified bullets may contain metrics. Remove the numbers from: "${b.text}"`,
+        `Only quantified bullets may contain metrics. Remove the numbers from: "${b.text}"`,
       );
     }
   }

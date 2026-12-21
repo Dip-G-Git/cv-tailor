@@ -65,6 +65,8 @@ describe("finalizeChatResult", () => {
 
   it("reports rule deviations as warnings without blocking the change", () => {
     const next = makeCv({ experience: makeCv().experience.slice(0, 1) });
+    next.experience[0].bullets.push({ ...next.experience[0].bullets[0], text: "Led a team of 4 engineers" });
+    next.experience[0].bullets.forEach((b) => (b.isQuantified = true));
     const out = finalizeChatResult({ ...base, changed: true, changes: [], cv: next } as never, makeCv(), makeProfile());
     expect(out.changed).toBe(true);
     expect(out.warnings.length).toBeGreaterThan(0);
