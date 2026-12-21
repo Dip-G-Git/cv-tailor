@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { requireUser } from "@/lib/db/applications";
+import { requireUserOrAnonymous } from "@/lib/anonymous";
 import { errorResponse } from "@/lib/apiError";
 import { profileToCv } from "@/lib/cvChecks";
 import { rateLimit } from "@/lib/rateLimit";
@@ -18,7 +18,7 @@ const BodySchema = z
 
 /** Rule-based only: no AI call, so scoring costs nothing. Runs when the user asks for it. */
 export async function POST(request: Request) {
-  const user = await requireUser();
+  const user = await requireUserOrAnonymous(request);
   if ("error" in user) return user.error;
   const limited = rateLimit(request);
   if (limited) return limited;

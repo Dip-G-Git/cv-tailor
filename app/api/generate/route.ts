@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { requireUser } from "@/lib/db/applications";
+import { ANON_PREFIX, isAnonymous, requireUserOrAnonymous } from "@/lib/anonymous";
+import { claimAnonymousCv } from "@/lib/anonymousLimits";
 import { errorResponse } from "@/lib/apiError";
 import { callStructured } from "@/lib/llm";
 import { modelsFor, releasePremiumCv } from "@/lib/plans";
@@ -24,10 +25,15 @@ const BodySchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const user = await requireUser();
+  const user = await requireUserOrAnonymous(request);
   if ("error" in user) return user.error;
   const limited = rateLimit(request);
   if (limited) return limited;
+  // Visitors without an account get a few CVs a day (see lib/anonymousLimits.ts).
+  if (isAnonymous(user.userId)) {
+    const capped = claimAnonymousCv(request, user.userId.slice(ANON_PREFIX.length));
+    if (capped) return capped;
+  }
   let premiumMonth: string | null = null;
   try {
     const { profile, jd, jdRaw, baseCv } = BodySchema.parse(await request.json());

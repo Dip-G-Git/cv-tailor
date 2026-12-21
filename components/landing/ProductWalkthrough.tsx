@@ -35,14 +35,14 @@ export function ProductWalkthrough({ compact = false }: { compact?: boolean }) {
         </div>
         {FRAMES.map((f, i) => (
           <div key={f.label} className={`cv-frame absolute inset-x-0 bottom-0 top-10 ${compact ? "p-4" : "p-6 sm:p-10"}`} style={{ animationDelay: `${-i * 3}s` }}>
-            <p className="text-xs font-semibold uppercase tracking-wider text-green-700">{f.label}</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">{f.label}</p>
             {!compact && <p className="mt-1 text-sm text-slate-600">{f.body}</p>}
             {i === 0 && (
-              <div className="mt-6 flex items-center gap-4 rounded-2xl border border-dashed border-green-400 bg-white p-5">
-                <span className="flex h-12 w-10 items-center justify-center rounded-md bg-green-600 text-xs font-bold text-white">PDF</span>
+              <div className="mt-6 flex items-center gap-4 rounded-2xl border border-dashed border-blue-400 bg-white p-5">
+                <span className="flex h-12 w-10 items-center justify-center rounded-md bg-blue-600 text-xs font-bold text-white">PDF</span>
                 <div className="flex-1">
                   <div className="h-2.5 w-1/2 rounded bg-slate-200" />
-                  <div className="cv-bar mt-3 h-2 rounded bg-green-500" />
+                  <div className="cv-bar mt-3 h-2 rounded bg-blue-500" />
                 </div>
               </div>
             )}
@@ -52,14 +52,14 @@ export function ProductWalkthrough({ compact = false }: { compact?: boolean }) {
                 <div className="h-2.5 w-4/5 rounded bg-slate-200" />
                 <div className="flex gap-2 pt-2">
                   {["Python", "APIs", "Teamwork"].map((k) => (
-                    <span key={k} className="rounded-full bg-green-100 px-3 py-1 text-xs font-medium text-green-800">{k}</span>
+                    <span key={k} className="rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-800">{k}</span>
                   ))}
                 </div>
               </div>
             )}
             {i === 2 && (
               <div className="mt-6 flex items-center gap-6 rounded-2xl border border-slate-200 bg-white p-5">
-                <div className="cv-ring flex h-24 w-24 shrink-0 items-center justify-center rounded-full text-xl font-bold text-green-700">
+                <div className="cv-ring flex h-24 w-24 shrink-0 items-center justify-center rounded-full text-xl font-bold text-blue-700">
                   <span className="rounded-full bg-white px-1">87%</span>
                 </div>
                 <div className="flex-1 space-y-3">

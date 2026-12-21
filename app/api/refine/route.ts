@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { requireUser } from "@/lib/db/applications";
+import { requireUserOrAnonymous } from "@/lib/anonymous";
 import { errorResponse } from "@/lib/apiError";
 import { finalizeChatResult } from "@/lib/chatResult";
 import { callJson } from "@/lib/llm";
@@ -23,7 +23,7 @@ const BodySchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const user = await requireUser();
+  const user = await requireUserOrAnonymous(request);
   if ("error" in user) return user.error;
   const models = await modelsFor(user.userId);
   const limited = rateLimit(request);

@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/db/applications";
+import { requireUserOrAnonymous } from "@/lib/anonymous";
 import { errorResponse } from "@/lib/apiError";
 import { callStructured } from "@/lib/llm";
 import { modelsFor } from "@/lib/plans";
@@ -8,7 +8,7 @@ import { rateLimit } from "@/lib/rateLimit";
 import { CandidateProfileSchema } from "@/lib/schemas";
 
 export async function POST(request: Request) {
-  const user = await requireUser();
+  const user = await requireUserOrAnonymous(request);
   if ("error" in user) return user.error;
   const models = await modelsFor(user.userId);
   const limited = rateLimit(request);

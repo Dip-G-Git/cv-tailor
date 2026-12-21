@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/db/applications";
+import { requireUserOrAnonymous } from "@/lib/anonymous";
 import { errorResponse } from "@/lib/apiError";
 import { extractCvText, MAX_FILE_BYTES } from "@/lib/parsers/extractText";
 import { rateLimit } from "@/lib/rateLimit";
@@ -7,7 +7,7 @@ const MAX_CHARS = 40_000;
 
 /** Extracts text from a chat attachment (PDF, DOCX, TXT/MD). */
 export async function POST(request: Request) {
-  const user = await requireUser();
+  const user = await requireUserOrAnonymous(request);
   if ("error" in user) return user.error;
   const limited = rateLimit(request);
   if (limited) return limited;
