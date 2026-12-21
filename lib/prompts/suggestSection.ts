@@ -33,7 +33,7 @@ Return the complete improved skills list in "skills" (categories with items), fo
       const quantifiedHere = Math.max(0, 2 - quantifiedElsewhere);
       return `Section: WORK EXPERIENCE entry #${target.index + 1}: ${role.jobTitle} at ${role.company}${role.client ? ` (client: ${role.client})` : ""}, ${role.startDate} - ${role.endDate}.
 Return the complete bullet list for this role only in "bullets".
-The other roles already contain ${quantifiedElsewhere} quantified bullet(s), so by default this role should contain ${quantifiedHere} bullet(s) with isQuantified = true (unless the candidate asks for a different number) (each with metricMethod and the measurement method stated in the text). By default, other bullets contain no outcome numbers.
+Use numbers only where the profile or existing CV gives them for this role: at most ${quantifiedHere} bullet(s) with isQuantified = true (each with metricMethod and the measurement method stated in the text), unless the candidate asks for a different number. Never invent a figure. Write the other bullets in plain English with no outcome numbers.
 Keep bullets with source "user_confirmed" unless the instruction explicitly asks to change them.`;
     }
   }

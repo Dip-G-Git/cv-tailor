@@ -39,6 +39,7 @@ import { ProfileStep } from "./ProfileStep";
 import { Button, Card, ErrorBox, Field, Input } from "./ui";
 
 const MAX_HISTORY = 30;
+const WIDTH_KEY = "cv-tailor-width-v1";
 
 const STEPS = ["Your profile", "Job description", "Tailored CV"] as const;
 
@@ -77,6 +78,16 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
   const [pageCount, setPageCount] = useState<number | null>(null);
 
   const [saveError, setSaveError] = useState<string | null>(null);
+  /** Full-width pages by default; the profile page can switch to a centred column. Kept in this browser. */
+  const [fullWidth, setFullWidth] = useState(true);
+  useEffect(() => {
+    setFullWidth(localStorage.getItem(WIDTH_KEY) !== "centred");
+  }, []);
+  const changeWidth = (next: boolean) => {
+    setFullWidth(next);
+    localStorage.setItem(WIDTH_KEY, next ? "full" : "centred");
+  };
+  const page = (max: string) => (fullWidth ? "w-full" : `mx-auto ${max}`);
   /** JSON of each application as last confirmed saved in the database (id -> json). */
   const synced = useRef(new Map<string, string>());
 
@@ -508,7 +519,7 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/80 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className={`${page("max-w-7xl")} flex flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-8`}>
           <div className="flex items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-green-600 text-sm font-bold text-white">
               CV
@@ -568,7 +579,7 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
 
       <FullScreenLoader text={loaderText} />
 
-      <main className="mx-auto max-w-7xl px-4 py-6">
+      <main className={`${page("max-w-7xl")} px-4 py-6 md:px-8`}>
         <div className="mb-4">
           <ErrorBox message={error} />
         </div>
@@ -587,6 +598,8 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
             }}
             onBack={() => setStore((st) => ({ ...st, view: "overview" }))}
             onClearAll={clearAll}
+            fullWidth={fullWidth}
+            onFullWidthChange={changeWidth}
           />
         )}
 
@@ -599,6 +612,7 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
             onRenameCv={renameCvRow}
             onDuplicateCv={duplicateCv}
             onDeleteCv={deleteCv}
+            fullWidth={fullWidth}
           />
         )}
 
@@ -648,7 +662,7 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
 
         {store.view === "work" && session.step === 1 && (
           // Screen 1: profile (upload or enter), job description, scores and one centred create button.
-          <div className="mx-auto flex max-w-4xl flex-col gap-8">
+          <div className={`${page("max-w-4xl")} flex flex-col gap-8`}>
             <ProfileStep
               key={activeApp?.id}
               initialTab={session.profileMode}
@@ -684,7 +698,7 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
         )}
 
         {store.view === "work" && session.step === 2 && (
-          <div className="mx-auto max-w-4xl">
+          <div className={page("max-w-4xl")}>
             <JdStep
               jdRaw={session.jdRaw}
               jd={session.jd}
