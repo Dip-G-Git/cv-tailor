@@ -609,7 +609,7 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
               <Button
                 onClick={() => generate()}
                 disabled={!session.jd || generating || !profileReady}
-                className="px-8 py-3 text-base"
+                className="w-full max-w-xl px-8 py-3 text-base"
               >
                 {generating ? "Creating your CV…" : "Create CV"}
               </Button>
