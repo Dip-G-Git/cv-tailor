@@ -79,7 +79,7 @@ export function PublicTool({ signInAction }: Props) {
 
         <fieldset className="mt-4">
           <legend className="sr-only">Job source</legend>
-          <div className="flex flex-wrap gap-4 text-sm font-medium text-slate-700">
+          <div className="flex flex-wrap justify-center gap-6 text-sm font-medium text-slate-700">
             <label className="flex cursor-pointer items-center gap-2">
               <input type="radio" name="jobSource" value="url" checked={source === "url"} onChange={() => setSource("url")} className="accent-blue-600" />
               Job application URL
@@ -128,17 +128,22 @@ export function PublicTool({ signInAction }: Props) {
           </div>
         )}
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <p className="min-h-[1rem] text-xs text-slate-500" role="status">
-            {note ?? ""}
+        {note && (
+          <p className="mt-3 text-center text-xs text-slate-500" role="status">
+            {note}
           </p>
-          <button type="button" disabled={!hasValue} onClick={() => start("matched")} className={BTN_PRIMARY}>
-            Create job-matched CV
-          </button>
-        </div>
+        )}
+        <button type="button" disabled={!hasValue} onClick={() => start("matched")} className={`${BTN_PRIMARY} mt-3 w-full py-3`}>
+          Create job-matched CV
+        </button>
       </section>
 
-      {/* Job list: one row per job. Read-only: the job is shown, the actions below it. */}
+      {rows.length === 0 && (
+        <p className="shrink-0 text-center text-xs text-slate-500">The job list appears here once you add a job. Until then it is hidden.</p>
+      )}
+
+      {/* Job list: one row per job. Hidden while it is empty. Read-only: the job is shown, the actions below it. */}
+      {rows.length > 0 && (
       <section aria-label="Your jobs" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white/95 shadow-[0_8px_30px_rgba(15,23,42,.06)]">
         <div className="hidden shrink-0 grid-cols-[1.6fr_1.2fr_1.2fr] gap-4 border-b border-slate-100 px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 md:grid">
           <span>Job</span>
@@ -146,19 +151,6 @@ export function PublicTool({ signInAction }: Props) {
           <span>Actions</span>
         </div>
         <ul className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto">
-          {rows.length === 0 && (
-            <li className="grid grid-cols-1 gap-4 px-5 py-4 md:grid-cols-[1.6fr_1.2fr_1.2fr] md:items-center">
-              <div className="rounded-2xl border border-dashed border-slate-300 px-4 py-3 text-sm text-slate-400">No job yet. Add a URL or description above.</div>
-              <div className="flex gap-2">
-                <button type="button" disabled className={BTN_SMALL}>Word</button>
-                <button type="button" disabled className={BTN_SMALL}>PDF</button>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" disabled className={BTN_SMALL}>Edit CV</button>
-                <button type="button" disabled className={BTN_SMALL}>Apply Job</button>
-              </div>
-            </li>
-          )}
           {rows.map((row) => {
             const key = `${row.source}:${row.value}`;
             const open = row.source === "url" ? safeUrl(row.value) : null;
@@ -201,6 +193,7 @@ export function PublicTool({ signInAction }: Props) {
           })}
         </ul>
       </section>
+      )}
     </div>
   );
 }

@@ -3,15 +3,27 @@
 import { useRef, type ReactNode } from "react";
 
 /** A button that opens a modal with a title and content. Closes on Escape, the close button or a backdrop click. */
-export function Dialog({ label, title, children, wide = false }: { label: string; title: string; children: ReactNode; wide?: boolean }) {
+export function Dialog({
+  label,
+  title,
+  children,
+  wide = false,
+  variant = "pill",
+}: {
+  label: string;
+  title: string;
+  children: ReactNode;
+  wide?: boolean;
+  variant?: "pill" | "link";
+}) {
   const ref = useRef<HTMLDialogElement>(null);
+  const triggerClass =
+    variant === "link"
+      ? "text-[15px] font-medium text-slate-600 transition-colors hover:text-blue-700"
+      : "rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition-colors hover:border-blue-600 hover:text-blue-700";
   return (
     <>
-      <button
-        type="button"
-        onClick={() => ref.current?.showModal()}
-        className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition-colors hover:border-blue-600 hover:text-blue-700"
-      >
+      <button type="button" onClick={() => ref.current?.showModal()} className={triggerClass}>
         {label}
       </button>
       <dialog
