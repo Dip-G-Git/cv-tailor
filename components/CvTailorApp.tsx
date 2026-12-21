@@ -121,8 +121,17 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
       ...st,
       apps: st.apps.map((a) => (a.id === st.activeId ? { ...a, updatedAt: Date.now(), session: fn(a.session) } : a)),
     }));
-  const patchApp = (id: string, patch: Partial<Pick<AppRecord, "label" | "url">>) =>
-    setStore((st) => ({ ...st, apps: st.apps.map((a) => (a.id === id ? { ...a, ...patch, updatedAt: Date.now() } : a)) }));
+  /** Edits a record's role name, job URL and CV name (the CV name lives in the session). */
+  const patchApp = (id: string, patch: { label?: string; url?: string; cvName?: string }) =>
+    setStore((st) => ({
+      ...st,
+      apps: st.apps.map((a) => {
+        if (a.id !== id) return a;
+        const { cvName, ...rest } = patch;
+        const session = cvName !== undefined ? { ...a.session, cvName: cvName || undefined } : a.session;
+        return { ...a, ...rest, session, updatedAt: Date.now() };
+      }),
+    }));
   const busy = generating || refining;
 
   function openApp(id: string) {
@@ -146,17 +155,6 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
       }
       return { ...st, apps, activeId: st.activeId === id ? apps[0].id : st.activeId };
     });
-  }
-  /** New CV uploaded from the overview: replace the profile and open at the profile step to review it. */
-  function uploadCvFor(id: string, profile: CandidateProfile) {
-    setStore((st) => ({
-      ...st,
-      activeId: id,
-      view: "work",
-      apps: st.apps.map((a) =>
-        a.id === id ? { ...a, updatedAt: Date.now(), session: { ...a.session, profile, step: 1 } } : a,
-      ),
-    }));
   }
 
   const update = (patch: Partial<Session>) => setSession((s) => ({ ...s, ...patch }));
@@ -533,10 +531,9 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
           <Overview
             apps={store.apps}
             onOpen={openApp}
-            onNew={createApp}
+            onNew={() => createApp()}
             onDelete={deleteApp}
             onEdit={patchApp}
-            onUploadCv={uploadCvFor}
           />
         )}
 

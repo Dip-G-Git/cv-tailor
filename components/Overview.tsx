@@ -1,208 +1,160 @@
 "use client";
 
 import { useState } from "react";
-import { postForm } from "@/lib/client/api";
 import { type AppRecord, currentCv, displayLabel, listCvs, safeUrl } from "@/lib/applications";
-import type { CandidateProfile } from "@/lib/schemas";
-import { Button, Card, ErrorBox, Input, Spinner } from "./ui";
+import { downloadBlob, fileBaseName } from "@/lib/export/format";
+import { Button, Card, ErrorBox, Field, Input } from "./ui";
+
+type Patch = { label?: string; url?: string; cvName?: string };
 
 type Props = {
   apps: AppRecord[];
+  /** Opens a CV in the editor (screen 2). */
   onOpen: (id: string) => void;
-  /** Create a record: with a parsed CV profile, or blank (enter details manually). */
-  onNew: (profile?: CandidateProfile) => void;
+  /** Opens the create page (screen 1) with a blank CV. */
+  onNew: () => void;
   onDelete: (id: string) => void;
-  onEdit: (id: string, patch: { label?: string; url?: string }) => void;
-  /** Replace the record's profile with a freshly parsed CV. */
-  onUploadCv: (id: string, profile: CandidateProfile) => void;
+  onEdit: (id: string, patch: Patch) => void;
 };
 
-export function Overview({ apps, onOpen, onNew, onDelete, onEdit, onUploadCv }: Props) {
-  const [uploadingId, setUploadingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [addingBusy, setAddingBusy] = useState(false);
-
-  async function uploadForNew(file: File) {
-    setError(null);
-    if (file.size > 5 * 1024 * 1024) {
-      setError("File is larger than 5 MB.");
-      return;
-    }
-    setAddingBusy(true);
-    try {
-      const form = new FormData();
-      form.append("file", file);
-      const { profile } = await postForm<{ profile: CandidateProfile }>("/api/parse-cv", form);
-      onNew(profile);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setAddingBusy(false);
-    }
-  }
-
-  async function upload(id: string, file: File) {
-    setError(null);
-    if (file.size > 5 * 1024 * 1024) {
-      setError("File is larger than 5 MB.");
-      return;
-    }
-    setUploadingId(id);
-    try {
-      const form = new FormData();
-      form.append("file", file);
-      const { profile } = await postForm<{ profile: CandidateProfile }>("/api/parse-cv", form);
-      onUploadCv(id, profile);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setUploadingId(null);
-    }
-  }
-
+/** One row per CV: three editable fields, then the actions for that CV. */
+export function Overview({ apps, onOpen, onNew, onDelete, onEdit }: Props) {
   const sorted = [...apps].sort((a, b) => b.updatedAt - a.updatedAt);
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-4">
-      <div className="flex items-center justify-between gap-2">
+    <div className="mx-auto flex max-w-6xl flex-col gap-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900">My applications</h2>
-          <p className="text-sm text-slate-500">
-            One tailored CV per job. Click a row to generate, regenerate or edit it with AI.
-          </p>
+          <h2 className="text-3xl font-semibold tracking-tight text-slate-900">My CVs</h2>
+          <p className="mt-1 text-sm text-slate-500">One CV per job. Edit a row, save it, then open the CV to tailor it.</p>
         </div>
-        <Button onClick={() => setAdding((v) => !v)}>{adding ? "Cancel" : "+ New application"}</Button>
+        <Button onClick={onNew}>+ Create CV</Button>
       </div>
 
-      {adding && (
-        <Card title="Add a new application">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label
-              className={`flex cursor-pointer flex-col gap-1 rounded-lg border-2 border-dashed border-slate-300 p-4 hover:border-green-400 ${
-                addingBusy ? "pointer-events-none opacity-60" : ""
-              }`}
-            >
-              <span className="flex items-center gap-2 text-sm font-semibold text-slate-800">
-                {addingBusy && <Spinner />}
-                {addingBusy ? "Reading your CV…" : "I have a CV"}
-              </span>
-              <span className="text-xs text-slate-500">
-                Upload your existing CV (PDF, DOCX or TXT, max 5 MB). It is parsed into editable details, then tailored to the job description.
-              </span>
-              <input
-                type="file"
-                accept=".pdf,.docx,.txt"
-                className="hidden"
-                disabled={addingBusy}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) void uploadForNew(f);
-                  e.target.value = "";
-                }}
-              />
-            </label>
-            <button
-              type="button"
-              disabled={addingBusy}
-              onClick={() => onNew()}
-              className="flex flex-col gap-1 rounded-lg border-2 border-slate-200 p-4 text-left hover:border-green-400 disabled:opacity-60"
-            >
-              <span className="text-sm font-semibold text-slate-800">I don&apos;t have a CV</span>
-              <span className="text-xs text-slate-500">
-                Enter your details (contact, experience, skills, education, certifications) and a new CV is written to match the job description.
-              </span>
-            </button>
-          </div>
-        </Card>
-      )}
-
-      <ErrorBox message={error} />
-
-      <div className="flex flex-col gap-3">
-        {sorted.map((app) => {
-          const cv = currentCv(app);
-          const link = safeUrl(app.url);
-          const busy = uploadingId === app.id;
-          return (
-            <Card key={app.id}>
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-[1.1fr_1.4fr_auto]">
-                <button type="button" onClick={() => onOpen(app.id)} className="flex flex-col gap-1 text-left" title="Open this CV">
-                  <span className="text-xs font-medium uppercase tracking-wide text-slate-400">CV</span>
-                  {cv ? (
-                    <>
-                      <span className="font-semibold text-green-700 hover:underline">{cv.header.name || "Unnamed"}</span>
-                      <span className="text-sm text-slate-600">{cv.headline || cv.experience[0]?.jobTitle}</span>
-                      <span className="text-xs text-slate-400">
-                        {listCvs(app.session).length} CV{listCvs(app.session).length > 1 ? "s" : ""} · version {app.session.historyIndex + 1} · updated {new Date(app.updatedAt).toLocaleDateString()}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="font-semibold text-green-700 hover:underline">
-                        {app.session.profile.personal.name || "No CV yet"}
-                      </span>
-                      <span className="text-sm text-slate-500">Not generated yet. Click to continue.</span>
-                    </>
-                  )}
-                </button>
-
-                <div className="flex flex-col gap-2">
-                  <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-                    Label
-                    <Input
-                      value={app.label}
-                      placeholder={displayLabel({ ...app, label: "" })}
-                      onChange={(e) => onEdit(app.id, { label: e.target.value })}
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
-                    <span className="flex items-center justify-between">
-                      Job application URL
-                      {link && (
-                        <a href={link} target="_blank" rel="noopener noreferrer" className="text-green-600 hover:underline">
-                          Open ↗
-                        </a>
-                      )}
-                    </span>
-                    <Input
-                      value={app.url}
-                      placeholder="https://company.com/jobs/123"
-                      onChange={(e) => onEdit(app.id, { url: e.target.value })}
-                    />
-                  </label>
-                </div>
-
-                <div className="flex flex-row flex-wrap items-start gap-2 md:flex-col md:items-stretch">
-                  <Button onClick={() => onOpen(app.id)}>Open</Button>
-                  <label
-                    className={`inline-flex cursor-pointer items-center justify-center gap-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50 ${
-                      busy ? "pointer-events-none opacity-60" : ""
-                    }`}
-                  >
-                    {busy ? <Spinner /> : null}
-                    {busy ? "Reading…" : "Upload new CV"}
-                    <input
-                      type="file"
-                      accept=".pdf,.docx,.txt"
-                      className="hidden"
-                      disabled={uploadingId !== null}
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f) void upload(app.id, f);
-                        e.target.value = "";
-                      }}
-                    />
-                  </label>
-                  <Button variant="danger" onClick={() => onDelete(app.id)}>
-                    Delete
-                  </Button>
-                </div>
-              </div>
-            </Card>
-          );
-        })}
+      <div className="flex flex-col gap-4">
+        {sorted.length === 0 && <p className="text-sm text-slate-500">No CVs yet. Create your first one.</p>}
+        {sorted.map((app) => (
+          <CvRow key={app.id} app={app} onOpen={onOpen} onEdit={onEdit} onDelete={onDelete} />
+        ))}
       </div>
     </div>
+  );
+}
+
+function CvRow({
+  app,
+  onOpen,
+  onEdit,
+  onDelete,
+}: {
+  app: AppRecord;
+  onOpen: (id: string) => void;
+  onEdit: (id: string, patch: Patch) => void;
+  onDelete: (id: string) => void;
+}) {
+  const saved = { label: app.label, cvName: app.session.cvName ?? "", url: app.url };
+  const [draft, setDraft] = useState(saved);
+  const [rowError, setRowError] = useState<string | null>(null);
+  const dirty = draft.label !== saved.label || draft.cvName !== saved.cvName || draft.url !== saved.url;
+  const cv = currentCv(app);
+  const link = safeUrl(app.url);
+  const cvs = listCvs(app.session);
+  const jobTitle = app.session.jd?.jobTitle || app.session.profile.headlineTitle;
+
+  async function download(kind: "pdf" | "docx") {
+    if (!cv) return;
+    setRowError(null);
+    const base = fileBaseName(cv, jobTitle);
+    try {
+      if (kind === "pdf") {
+        const { cvToPdf } = await import("@/lib/export/pdf");
+        downloadBlob(await cvToPdf(cv), `${base}.pdf`);
+      } else {
+        const { cvToDocx } = await import("@/lib/export/docx");
+        downloadBlob(await cvToDocx(cv), `${base}.docx`);
+      }
+    } catch (e) {
+      setRowError(`Download failed: ${(e as Error).message}`);
+    }
+  }
+
+  return (
+    <Card>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_1fr_1.3fr]">
+        <Field label="Role name">
+          <Input
+            value={draft.label}
+            placeholder={displayLabel({ ...app, label: "" })}
+            onChange={(e) => setDraft({ ...draft, label: e.target.value })}
+          />
+        </Field>
+        <Field label="CV name">
+          <Input
+            value={draft.cvName}
+            placeholder="CV 1"
+            onChange={(e) => setDraft({ ...draft, cvName: e.target.value })}
+          />
+        </Field>
+        <Field label="Job application URL (optional)">
+          <Input
+            value={draft.url}
+            placeholder="https://company.com/jobs/123"
+            onChange={(e) => setDraft({ ...draft, url: e.target.value })}
+          />
+        </Field>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
+        <Button disabled={!dirty} onClick={() => onEdit(app.id, { ...draft, cvName: draft.cvName.trim() })}>
+          Save
+        </Button>
+        <Button variant="secondary" onClick={() => onOpen(app.id)}>
+          Edit CV
+        </Button>
+        <Button variant="secondary" disabled={!cv} onClick={() => download("docx")}>
+          Word
+        </Button>
+        <Button variant="secondary" disabled={!cv} onClick={() => download("pdf")}>
+          PDF
+        </Button>
+        {link ? (
+          <a
+            href={link}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:border-slate-900"
+          >
+            Apply for job ↗
+          </a>
+        ) : (
+          <span className="inline-flex cursor-not-allowed items-center rounded-full border border-slate-200 px-4 py-2 text-sm text-slate-400">
+            Apply for job
+          </span>
+        )}
+        <div className="ml-auto">
+          <Button variant="danger" onClick={() => onDelete(app.id)}>
+            Delete
+          </Button>
+        </div>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+        <span>CVs for this role:</span>
+        {cvs.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            onClick={() => onOpen(app.id)}
+            className={`rounded-full px-2.5 py-0.5 font-medium ${c.active ? "bg-green-50 text-green-700" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+          >
+            {c.name}
+          </button>
+        ))}
+        {cv && <span className="ml-auto">Updated {new Date(app.updatedAt).toLocaleDateString()}</span>}
+      </div>
+      <div className="mt-2">
+        <ErrorBox message={rowError} />
+      </div>
+    </Card>
   );
 }
