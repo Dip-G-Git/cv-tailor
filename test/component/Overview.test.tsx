@@ -19,6 +19,7 @@ const app = (over: Partial<AppRecord> = {}): AppRecord => ({
 
 const handlers = () => ({
   onOpenCv: vi.fn(),
+  onTailor: vi.fn(),
   onNew: vi.fn(),
   onEdit: vi.fn(),
   onRenameCv: vi.fn(),
@@ -30,7 +31,7 @@ describe("Overview (one row per CV)", () => {
   it("shows role, company, CV name and URL fields, and Save is off until something changes", () => {
     const h = handlers();
     render(<Overview apps={[app()]} {...h} />);
-    expect((screen.getByLabelText("Role name") as HTMLInputElement).value).toBe("Senior Engineer");
+    expect((screen.getByLabelText("Role") as HTMLInputElement).value).toBe("Senior Engineer");
     expect((screen.getByLabelText("Company name") as HTMLInputElement).value).toBe("Acme");
     expect(screen.getByLabelText("CV name")).toBeTruthy();
     expect(screen.getByLabelText(/Job application URL/)).toBeTruthy();
@@ -59,8 +60,23 @@ describe("Overview (one row per CV)", () => {
     expect(h.onOpenCv).toHaveBeenCalledWith("a1", expect.any(String));
     fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
     expect(h.onDuplicateCv).toHaveBeenCalledWith("a1", expect.any(String));
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete CV" }));
     expect(h.onDeleteCv).toHaveBeenCalledWith("a1", expect.any(String));
+  });
+
+  it("starts a job-matched CV for the record from its row", () => {
+    const h = handlers();
+    render(<Overview apps={[app()]} {...h} />);
+    fireEvent.click(screen.getByRole("button", { name: "Create job-matched CV" }));
+    expect(h.onTailor).toHaveBeenCalledWith("a1");
+  });
+
+  it("lists the company, role, CV name and URL fields in that order", () => {
+    render(<Overview apps={[app()]} {...handlers()} />);
+    const labels = Array.from(document.querySelectorAll("label")).map((l) => l.textContent?.trim() ?? "");
+    const order = ["Company name", "Role", "CV name", "Job application URL"].map((name) => labels.findIndex((t) => t.startsWith(name)));
+    expect(order.every((i) => i >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
   it("shows a row for each CV of a record and notes that the role is shared", () => {
@@ -71,11 +87,11 @@ describe("Overview (one row per CV)", () => {
     expect(screen.getAllByText(/shared by the 2 CVs/)).toHaveLength(2);
   });
 
-  it("shows Apply for job as a link only when a URL is saved", () => {
+  it("shows Apply job as a link only when a URL is saved", () => {
     const { unmount } = render(<Overview apps={[app({ url: "https://jobs.example.com/1" })]} {...handlers()} />);
-    expect(screen.getByRole("link", { name: /Apply for job/ }).getAttribute("href")).toBe("https://jobs.example.com/1");
+    expect(screen.getByRole("link", { name: /Apply job/ }).getAttribute("href")).toBe("https://jobs.example.com/1");
     unmount();
     render(<Overview apps={[app()]} {...handlers()} />);
-    expect(screen.queryByRole("link", { name: /Apply for job/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Apply job/ })).toBeNull();
   });
 });

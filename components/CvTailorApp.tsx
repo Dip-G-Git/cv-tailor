@@ -190,6 +190,20 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
       }),
     }));
   }
+  /** Opens a record at the job-description step so a new CV can be tailored to that job. */
+  function tailorApp(id: string) {
+    setError(null);
+    setStore((st) => ({
+      ...st,
+      activeId: id,
+      view: "work",
+      apps: st.apps.map((a) => {
+        if (a.id !== id) return a;
+        const step: Session["step"] = a.session.profile.experience.length > 0 ? 2 : 1;
+        return { ...a, session: { ...a.session, step } };
+      }),
+    }));
+  }
   function duplicateCv(id: string, cvId: string) {
     const app = store.apps.find((a) => a.id === id);
     const source = app && listCvs(app.session).find((c) => c.id === cvId);
@@ -518,7 +532,7 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
   const unverified = cv?.experience.flatMap((e) => e.bullets).filter((b) => b.source === "ai_suggested").length ?? 0;
 
   return (
-    <div className="min-h-screen">
+    <div className={store.view === "overview" ? "flex h-dvh flex-col overflow-hidden" : "min-h-screen"}>
       <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/80 backdrop-blur">
         <div className={`${page("max-w-7xl")} flex flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-8`}>
           <div className="flex items-center gap-2">
@@ -580,8 +594,14 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
 
       <FullScreenLoader text={loaderText} />
 
-      <main className={`${page("max-w-7xl")} px-4 py-6 md:px-8`}>
-        <div className="mb-4">
+      <main
+        className={
+          store.view === "overview"
+            ? "flex min-h-0 w-full flex-1 flex-col overflow-hidden px-4 py-4 md:px-8"
+            : `${page("max-w-7xl")} px-4 py-6 md:px-8`
+        }
+      >
+        <div className={store.view === "overview" ? "shrink-0" : "mb-4"}>
           <ErrorBox message={error} />
         </div>
 
@@ -608,12 +628,12 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
           <Overview
             apps={store.apps}
             onNew={() => createApp()}
+            onTailor={tailorApp}
             onOpenCv={openCv}
             onEdit={patchApp}
             onRenameCv={renameCvRow}
             onDuplicateCv={duplicateCv}
             onDeleteCv={deleteCv}
-            fullWidth={fullWidth}
           />
         )}
 
