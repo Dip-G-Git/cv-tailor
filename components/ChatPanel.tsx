@@ -87,7 +87,7 @@ export function ChatPanel({ messages, busy, busyText, onSend, onRevert, onClear 
         {messages.map((m, i) => {
           if (m.role === "user") {
             return (
-              <div key={i} className="ml-6 whitespace-pre-wrap rounded-lg bg-indigo-600 px-3 py-2 text-white">
+              <div key={i} className="ml-6 whitespace-pre-wrap rounded-lg bg-green-600 px-3 py-2 text-white">
                 {m.text}
               </div>
             );
@@ -117,7 +117,7 @@ export function ChatPanel({ messages, busy, busyText, onSend, onRevert, onClear 
                       type="button"
                       disabled={busy}
                       onClick={() => onRevert(i)}
-                      className="mt-1.5 text-[11px] font-medium text-indigo-600 hover:underline disabled:opacity-50"
+                      className="mt-1.5 text-[11px] font-medium text-green-600 hover:underline disabled:opacity-50"
                       title="Restore the CV to how it was before this change (later changes are also undone)"
                     >
                       ↺ Revert

@@ -26,6 +26,7 @@ import type { CandidateProfile, ScoreReport, TailoredCV } from "@/lib/schemas";
 import { ScoreView } from "./ScoreView";
 import { ChatPanel, type ChatMessage } from "./ChatPanel";
 import { Overview } from "./Overview";
+import { AccountMenu, type AccountUser, FullScreenLoader, loadProfileDetails, ProfilePage, type ProfileDetails, saveProfileDetails } from "./Account";
 import { CvEditor } from "./CvEditor";
 import { JdStep, TagList } from "./JdStep";
 import { LayoutPanel } from "./LayoutPanel";
@@ -37,7 +38,7 @@ const MAX_HISTORY = 30;
 
 const STEPS = ["Your profile", "Job description", "Tailored CV"] as const;
 
-export function CvTailorApp() {
+export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOutAction: () => Promise<void> }) {
   const [store, setStore] = useState<Store>({ apps: [], activeId: null, view: "work" });
   const [loaded, setLoaded] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -46,6 +47,7 @@ export function CvTailorApp() {
   const [busyText, setBusyText] = useState<string | null>(null);
   const [showLayout, setShowLayout] = useState(false);
   const [scoring, setScoring] = useState(false);
+  const [details, setDetails] = useState<ProfileDetails>(() => loadProfileDetails(user));
   /** Real page count of the current CV's PDF export (null while measuring). */
   const [pageCount, setPageCount] = useState<number | null>(null);
 
@@ -428,6 +430,15 @@ export function CvTailorApp() {
     setError(null);
   }
 
+  // Full-screen loader while the app works on the CV, so nothing changes under the user mid-request.
+  const loaderText = generating
+    ? "Creating your tailored CV…"
+    : refining
+      ? busyText ?? "Updating your CV…"
+      : scoring
+        ? "Scoring your CV…"
+        : null;
+
   if (!loaded) {
     return (
       <div className="p-6 text-sm text-slate-600">{error ?? "Loading your applications…"}</div>
@@ -442,7 +453,7 @@ export function CvTailorApp() {
       <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/80 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-green-600 text-sm font-bold text-white">
               CV
             </span>
             <h1 className="text-base font-bold tracking-tight text-slate-900">CV Tailor</h1>
@@ -461,7 +472,7 @@ export function CvTailorApp() {
                 store.view === "overview" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100 disabled:text-slate-300"
               }`}
             >
-              Applications ({store.apps.length})
+              My CVs ({store.apps.length})
             </button>
             {store.view === "work" && <span className="mx-1 h-5 w-px bg-slate-200" />}
             {store.view === "work" && STEPS.map((label, i) => {
@@ -475,12 +486,12 @@ export function CvTailorApp() {
                   disabled={!enabled}
                   onClick={() => goToStep(n)}
                   className={`flex items-center gap-2 rounded-full px-3 py-1.5 font-medium transition-colors ${
-                    session.step === n ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-100 disabled:text-slate-300"
+                    session.step === n ? "bg-green-50 text-green-700" : "text-slate-600 hover:bg-slate-100 disabled:text-slate-300"
                   }`}
                 >
                   <span
                     className={`flex h-5 w-5 items-center justify-center rounded-full text-xs ${
-                      session.step === n ? "bg-indigo-600 text-white" : done ? "bg-green-500 text-white" : "bg-slate-200 text-slate-600"
+                      session.step === n ? "bg-green-600 text-white" : done ? "bg-green-500 text-white" : "bg-slate-200 text-slate-600"
                     }`}
                   >
                     {done ? "✓" : n}
@@ -490,16 +501,33 @@ export function CvTailorApp() {
               );
             })}
           </nav>
-          <Button variant="ghost" onClick={clearAll}>
-            Clear my data
-          </Button>
+          <AccountMenu
+            user={user}
+            onProfile={() => setStore((st) => ({ ...st, view: "profile" }))}
+            onSignOut={signOutAction}
+          />
         </div>
       </header>
+
+      <FullScreenLoader text={loaderText} />
 
       <main className="mx-auto max-w-7xl px-4 py-6">
         <div className="mb-4">
           <ErrorBox message={error} />
         </div>
+
+        {store.view === "profile" && (
+          <ProfilePage
+            user={user}
+            details={details}
+            onSave={(d) => {
+              saveProfileDetails(d);
+              setDetails(d);
+            }}
+            onBack={() => setStore((st) => ({ ...st, view: "overview" }))}
+            onClearAll={clearAll}
+          />
+        )}
 
         {store.view === "overview" && (
           <Overview
@@ -519,7 +547,7 @@ export function CvTailorApp() {
                 value={activeApp.id}
                 disabled={busy}
                 onChange={(e) => openApp(e.target.value)}
-                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:opacity-60"
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500 disabled:opacity-60"
               >
                 {store.apps.map((a) => (
                   <option key={a.id} value={a.id}>
@@ -548,7 +576,7 @@ export function CvTailorApp() {
                 href={safeUrl(activeApp.url)!}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="pb-2 text-sm text-indigo-600 hover:underline"
+                className="pb-2 text-sm text-green-600 hover:underline"
               >
                 Open ↗
               </a>
@@ -615,7 +643,7 @@ export function CvTailorApp() {
                     disabled={busy}
                     onClick={() => setSession((s) => switchCv(s, c.id))}
                     className={`rounded-full px-3 py-1 text-sm font-medium transition-colors ${
-                      c.active ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                      c.active ? "bg-green-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                     }`}
                   >
                     {c.name}
