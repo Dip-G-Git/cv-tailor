@@ -189,3 +189,15 @@ describe("cut-off structured replies", () => {
     expect(aiCalls.at(-1)?.params.max_tokens).toBe(32000);
   });
 });
+
+describe("SDK failures while reading a reply", () => {
+  it("shows a plain message, not the SDK's internal parse error", async () => {
+    const Anthropic = (await import("@anthropic-ai/sdk")).default;
+    queueAi({ error: new Anthropic.AnthropicError("Failed to parse structured output: SyntaxError: Unterminated string in JSON at position 8043") });
+    const { GeneratedCVSchema } = await import("@/lib/schemas");
+    const err = await llm.callStructured({ system: "S", user: "U", schema: GeneratedCVSchema }).catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 502 });
+    expect((err as Error).message).toMatch(/couldn't be read/);
+    expect((err as Error).message).not.toMatch(/Unterminated|Failed to parse/);
+  });
+});
