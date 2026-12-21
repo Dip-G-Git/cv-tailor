@@ -25,7 +25,7 @@ export const DEFAULT_LAYOUT: ResolvedLayout = {
   pageSize: "A4",
   fontFamily: "sans",
   fontSize: 10.5,
-  lineHeight: 1.35,
+  lineHeight: 1.5,
   margins: "narrow",
   headerAlign: "center",
   accentColor: "#111111",

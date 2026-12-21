@@ -143,12 +143,16 @@ export function ProfilePage({
   onSave,
   onBack,
   onClearAll,
+  fullWidth,
+  onFullWidthChange,
 }: {
   user: AccountUser;
   details: ProfileDetails;
   onSave: (d: ProfileDetails) => void;
   onBack: () => void;
   onClearAll: () => void;
+  fullWidth: boolean;
+  onFullWidthChange: (fullWidth: boolean) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(details);
@@ -222,6 +226,22 @@ export function ProfilePage({
         <p className="mt-4 text-xs text-slate-400">
           Saved to your account, so they follow you to other devices. Each CV keeps its own profile for the job it is written for.
         </p>
+      </Card>
+
+      <Card title="Screen width">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-slate-600">
+            Pages use the full width of the window by default, which leaves more room for the CV. Choose a centred layout if you prefer a narrower column.
+          </p>
+          <div className="flex shrink-0 gap-2">
+            <Button variant={fullWidth ? "primary" : "secondary"} onClick={() => onFullWidthChange(true)}>
+              Full width
+            </Button>
+            <Button variant={fullWidth ? "secondary" : "primary"} onClick={() => onFullWidthChange(false)}>
+              Centred
+            </Button>
+          </div>
+        </div>
       </Card>
 
       <Card title="Your data">

@@ -14,6 +14,7 @@ export const UNFIXABLE_CHECKS = new Set([
   "Has skills section (8+ skills)",
   "Most recent role matches the JD title",
   "Roughly 20-50% of bullets carry a metric",
+  "2+ quantified achievements",
 ]);
 
 /** Failing checks that a rewrite can still fix. */
