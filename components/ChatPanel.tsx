@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { TailoredCV } from "@/lib/schemas";
-import { Button, Spinner, Textarea } from "./ui";
+import { Spinner } from "./ui";
 
 export type ChatMessage = {
   role: "user" | "assistant" | "error";
@@ -137,22 +137,33 @@ export function ChatPanel({ messages, busy, busyText, onSend, onRevert, onClear 
         <div ref={bottomRef} />
       </div>
 
-      <div className="flex gap-2 border-t border-slate-200 p-2">
-        <Textarea
-          rows={2}
-          placeholder="Message the AI… (Enter to send, Shift+Enter for a new line)"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              send(input);
-            }
-          }}
-        />
-        <Button onClick={() => send(input)} disabled={busy || !input.trim()}>
-          Send
-        </Button>
+      <div className="border-t border-slate-200 p-3">
+        <div className="flex items-end gap-2 rounded-3xl border border-slate-300 bg-white px-4 py-2 shadow-sm focus-within:border-green-600 focus-within:ring-2 focus-within:ring-green-100">
+          <textarea
+            rows={2}
+            aria-label="Prompt"
+            placeholder="Ask for any change, e.g. “shorten the summary” or “add 2 bullets on CI/CD”"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                send(input);
+              }
+            }}
+            className="max-h-40 flex-1 resize-none bg-transparent py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+          />
+          <button
+            type="button"
+            aria-label="Send prompt"
+            disabled={busy || !input.trim()}
+            onClick={() => send(input)}
+            className="mb-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-600 text-lg text-white transition-colors hover:bg-green-700 disabled:bg-slate-200 disabled:text-slate-400"
+          >
+            ↑
+          </button>
+        </div>
+        <p className="mt-1.5 text-center text-[11px] text-slate-400">Enter to send · Shift+Enter for a new line</p>
       </div>
     </div>
   );
