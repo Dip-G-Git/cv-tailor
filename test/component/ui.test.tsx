@@ -27,7 +27,7 @@ describe("Button", () => {
 
   it("uses the primary style by default and the danger style on request", () => {
     const { unmount } = render(<Button>Primary</Button>);
-    expect(screen.getByRole("button").className).toContain("bg-gradient-to-b");
+    expect(screen.getByRole("button").className).toContain("bg-green-600");
     unmount();
 
     render(<Button variant="danger">Delete</Button>);

@@ -48,7 +48,7 @@ function EditableText({
     return multiline ? (
       <textarea
         autoFocus
-        className="w-full rounded border border-indigo-400 p-1 text-sm focus:outline-none"
+        className="w-full rounded border border-green-400 p-1 text-sm focus:outline-none"
         rows={Math.max(2, Math.ceil(draft.length / 90))}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
@@ -64,7 +64,7 @@ function EditableText({
     ) : (
       <input
         autoFocus
-        className="w-full rounded border border-indigo-400 p-1 text-sm focus:outline-none"
+        className="w-full rounded border border-green-400 p-1 text-sm focus:outline-none"
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={save}
@@ -80,7 +80,7 @@ function EditableText({
       role="button"
       tabIndex={0}
       title="Click to edit"
-      className={`cursor-text rounded hover:bg-indigo-50 ${className}`}
+      className={`cursor-text rounded hover:bg-green-50 ${className}`}
       onClick={() => setDraft(value)}
       onKeyDown={(e) => e.key === "Enter" && setDraft(value)}
     >
@@ -468,18 +468,18 @@ export function CvEditor({ cv, onChange, aiContext }: Props) {
 
         <div className="mt-4 flex flex-wrap gap-3 font-sans text-xs print:hidden">
           {showAddEducation && (
-            <button type="button" className="text-indigo-600 hover:underline" onClick={() => setActive({ key: "education", mode: "edit" })}>
+            <button type="button" className="text-green-600 hover:underline" onClick={() => setActive({ key: "education", mode: "edit" })}>
               + Add education section
             </button>
           )}
           {showAddCerts && (
-            <button type="button" className="text-indigo-600 hover:underline" onClick={() => setActive({ key: "certifications", mode: "edit" })}>
+            <button type="button" className="text-green-600 hover:underline" onClick={() => setActive({ key: "certifications", mode: "edit" })}>
               + Add certifications section
             </button>
           )}
           <button
             type="button"
-            className="text-indigo-600 hover:underline"
+            className="text-green-600 hover:underline"
             onClick={() => {
               const n = cv.customSections?.length ?? 0;
               onChange({ ...cv, customSections: [...(cv.customSections ?? []), { title: "New Section", items: [], style: "bullets" }] });

@@ -108,7 +108,7 @@ export type AppRecord = {
 export type Store = {
   apps: AppRecord[];
   activeId: string | null;
-  view: "overview" | "work";
+  view: "overview" | "work" | "profile";
 };
 
 export const initialSession = (): Session => ({

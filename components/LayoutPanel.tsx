@@ -142,7 +142,7 @@ export function LayoutPanel({ cv, onChange, onClose }: Props) {
                 title={a.name}
                 aria-label={a.name}
                 onClick={() => set({ accentColor: a.value })}
-                className={`h-5 w-5 rounded-full border-2 ${layout.accentColor.toLowerCase() === a.value ? "border-indigo-500" : "border-white ring-1 ring-slate-300"}`}
+                className={`h-5 w-5 rounded-full border-2 ${layout.accentColor.toLowerCase() === a.value ? "border-green-500" : "border-white ring-1 ring-slate-300"}`}
                 style={{ background: a.value }}
               />
             ))}
@@ -167,7 +167,7 @@ export function LayoutPanel({ cv, onChange, onClose }: Props) {
                   <input
                     // Remount when the title changes elsewhere (chat, undo) so the field shows it.
                     key={s.title}
-                    className={`flex-1 rounded border border-transparent px-1 py-0.5 hover:border-slate-300 focus:border-indigo-500 focus:outline-none ${hidden ? "text-slate-400 line-through" : ""}`}
+                    className={`flex-1 rounded border border-transparent px-1 py-0.5 hover:border-slate-300 focus:border-green-500 focus:outline-none ${hidden ? "text-slate-400 line-through" : ""}`}
                     defaultValue={s.title}
                     title="Click to rename this heading"
                     onBlur={(e) => {

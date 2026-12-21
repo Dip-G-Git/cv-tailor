@@ -79,7 +79,7 @@ export function Overview({ apps, onOpen, onNew, onDelete, onEdit, onUploadCv }: 
         <Card title="Add a new application">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label
-              className={`flex cursor-pointer flex-col gap-1 rounded-lg border-2 border-dashed border-slate-300 p-4 hover:border-indigo-400 ${
+              className={`flex cursor-pointer flex-col gap-1 rounded-lg border-2 border-dashed border-slate-300 p-4 hover:border-green-400 ${
                 addingBusy ? "pointer-events-none opacity-60" : ""
               }`}
             >
@@ -106,7 +106,7 @@ export function Overview({ apps, onOpen, onNew, onDelete, onEdit, onUploadCv }: 
               type="button"
               disabled={addingBusy}
               onClick={() => onNew()}
-              className="flex flex-col gap-1 rounded-lg border-2 border-slate-200 p-4 text-left hover:border-indigo-400 disabled:opacity-60"
+              className="flex flex-col gap-1 rounded-lg border-2 border-slate-200 p-4 text-left hover:border-green-400 disabled:opacity-60"
             >
               <span className="text-sm font-semibold text-slate-800">I don&apos;t have a CV</span>
               <span className="text-xs text-slate-500">
@@ -131,7 +131,7 @@ export function Overview({ apps, onOpen, onNew, onDelete, onEdit, onUploadCv }: 
                   <span className="text-xs font-medium uppercase tracking-wide text-slate-400">CV</span>
                   {cv ? (
                     <>
-                      <span className="font-semibold text-indigo-700 hover:underline">{cv.header.name || "Unnamed"}</span>
+                      <span className="font-semibold text-green-700 hover:underline">{cv.header.name || "Unnamed"}</span>
                       <span className="text-sm text-slate-600">{cv.headline || cv.experience[0]?.jobTitle}</span>
                       <span className="text-xs text-slate-400">
                         {listCvs(app.session).length} CV{listCvs(app.session).length > 1 ? "s" : ""} · version {app.session.historyIndex + 1} · updated {new Date(app.updatedAt).toLocaleDateString()}
@@ -139,7 +139,7 @@ export function Overview({ apps, onOpen, onNew, onDelete, onEdit, onUploadCv }: 
                     </>
                   ) : (
                     <>
-                      <span className="font-semibold text-indigo-700 hover:underline">
+                      <span className="font-semibold text-green-700 hover:underline">
                         {app.session.profile.personal.name || "No CV yet"}
                       </span>
                       <span className="text-sm text-slate-500">Not generated yet. Click to continue.</span>
@@ -160,7 +160,7 @@ export function Overview({ apps, onOpen, onNew, onDelete, onEdit, onUploadCv }: 
                     <span className="flex items-center justify-between">
                       Job application URL
                       {link && (
-                        <a href={link} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:underline">
+                        <a href={link} target="_blank" rel="noopener noreferrer" className="text-green-600 hover:underline">
                           Open ↗
                         </a>
                       )}
