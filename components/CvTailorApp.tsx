@@ -29,7 +29,8 @@ import type { CandidateProfile, ScoreReport, TailoredCV } from "@/lib/schemas";
 import { ScoreBadge, ScoreView } from "./ScoreView";
 import { ChatPanel, type ChatMessage } from "./ChatPanel";
 import { Overview } from "./Overview";
-import { AccountMenu, type AccountUser, FullScreenLoader, loadProfileDetails, ProfilePage, type ProfileDetails, saveProfileDetails } from "./Account";
+import { AccountMenu, type AccountUser, clearLocalProfileDetails, defaultProfileDetails, FullScreenLoader, ProfilePage, type ProfileDetails, readLocalProfileDetails } from "./Account";
+import { fetchProfileDetails, saveProfileDetails } from "@/lib/client/profile";
 import { CvEditor } from "./CvEditor";
 import { JdStep, TagList } from "./JdStep";
 import { LayoutPanel } from "./LayoutPanel";
@@ -50,7 +51,28 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
   const [busyText, setBusyText] = useState<string | null>(null);
   const [showLayout, setShowLayout] = useState(false);
   const [scoring, setScoring] = useState(false);
-  const [details, setDetails] = useState<ProfileDetails>(() => loadProfileDetails(user));
+  const [details, setDetails] = useState<ProfileDetails>(() => defaultProfileDetails(user));
+  // Profile details live on the account. A copy from the old browser-only version is moved over once.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        let saved = await fetchProfileDetails();
+        const local = readLocalProfileDetails();
+        if (!saved && local) {
+          await saveProfileDetails(local);
+          clearLocalProfileDetails();
+          saved = local;
+        }
+        if (!cancelled && saved) setDetails(saved);
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : "Could not load your profile.");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   /** Real page count of the current CV's PDF export (null while measuring). */
   const [pageCount, setPageCount] = useState<number | null>(null);
 
@@ -555,9 +577,13 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
           <ProfilePage
             user={user}
             details={details}
-            onSave={(d) => {
-              saveProfileDetails(d);
+            onSave={async (d) => {
               setDetails(d);
+              try {
+                await saveProfileDetails(d);
+              } catch (e) {
+                setError(e instanceof Error ? e.message : "Could not save your profile.");
+              }
             }}
             onBack={() => setStore((st) => ({ ...st, view: "overview" }))}
             onClearAll={clearAll}
