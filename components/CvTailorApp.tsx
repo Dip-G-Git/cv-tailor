@@ -19,6 +19,7 @@ import {
   type Store,
 } from "@/lib/applications";
 import { APP_NAME } from "@/lib/brand";
+import { takePendingAction } from "@/lib/pendingAction";
 import { describeLayoutChange, resolveLayout, TAILORED_MAX_PAGES, tighteningSteps, withLayout } from "@/lib/layout";
 import { postJson } from "@/lib/client/api";
 import { clearLocalApps, deleteApp as deleteAppRemote, fetchApps, loadUi, localApps, putApp, saveUi } from "@/lib/client/sync";
@@ -111,8 +112,20 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
         }
         if (cancelled) return;
         const ui = loadUi();
-        const activeId = apps.some((a) => a.id === ui.activeId) ? (ui.activeId as string) : apps[0].id;
-        const view = known.size === 0 || ui.view === "work" ? "work" : "overview";
+        let activeId = apps.some((a) => a.id === ui.activeId) ? (ui.activeId as string) : apps[0].id;
+        let view: "work" | "overview" = known.size === 0 || ui.view === "work" ? "work" : "overview";
+        // A row the visitor filled in before signing in becomes a new record, with its URL.
+        const pending = takePendingAction();
+        if (pending) {
+          const rec = newRecord({
+            ...initialSession(),
+            profileMode: pending.action === "upload" ? "upload" : "manual",
+          });
+          rec.url = pending.url;
+          apps = [...apps, rec];
+          activeId = rec.id;
+          view = pending.action === "apply" ? "overview" : "work";
+        }
         setStore({ apps, activeId, view });
         setLoaded(true);
       } catch (e) {
