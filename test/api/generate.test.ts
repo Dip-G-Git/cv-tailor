@@ -114,7 +114,8 @@ describe("POST /api/generate", () => {
 
   it("retries once with the rule violations spelled out, then returns the corrected CV", async () => {
     const broken = makeCv();
-    broken.experience[1].bullets[0].isQuantified = false; // only one quantified bullet left
+    broken.experience[1].bullets.push({ ...broken.experience[1].bullets[0], text: "Led a team of 4 engineers" });
+    broken.experience[1].bullets.forEach((b) => (b.isQuantified = true)); // 3 quantified bullets in one role
     queueAi({ parsed: broken }, { parsed: makeCv() }, { parsed: makeCv() });
 
     const res = await generate(post(payload()));
@@ -122,17 +123,18 @@ describe("POST /api/generate", () => {
 
     expect(aiCalls).toHaveLength(3);
     expect(userText(aiCalls[1])).toContain("<previous_attempt>");
-    expect(userText(aiCalls[1])).toContain("Exactly 2 bullets must have isQuantified = true (got 1).");
+    expect(userText(aiCalls[1])).toContain("The limit is 2 per role.");
     expect(warnings.filter((w: string) => w.includes("isQuantified"))).toEqual([]);
   });
 
   it("returns the remaining warnings when the retry still breaks a rule", async () => {
     const broken = makeCv();
-    broken.experience[1].bullets[0].isQuantified = false;
+    broken.experience[1].bullets.push({ ...broken.experience[1].bullets[0], text: "Led a team of 4 engineers" });
+    broken.experience[1].bullets.forEach((b) => (b.isQuantified = true));
     queueAi({ parsed: broken }, { parsed: broken });
 
     const { warnings } = await (await generate(post(payload()))).json();
-    expect(warnings).toContain("Exactly 2 bullets must have isQuantified = true (got 1).");
+    expect(warnings.some((w: string) => w.includes("The limit is 2 per role."))).toBe(true);
   });
 
   it("removes skills that have nothing to do with the JD", async () => {

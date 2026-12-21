@@ -17,9 +17,11 @@ type Props = {
   profile: CandidateProfile;
   scoreBefore?: ScoreReport | null;
   onScoreBefore: (r: ScoreReport | null) => void;
+  /** Hide Back and the generate button when the page has its own create button. */
+  hideNav?: boolean;
 };
 
-export function JdStep({ jdRaw, jd, onChange, onBack, onGenerate, generating, profile, scoreBefore, onScoreBefore }: Props) {
+export function JdStep({ jdRaw, jd, onChange, onBack, onGenerate, generating, profile, scoreBefore, onScoreBefore, hideNav = false }: Props) {
   const [scoring, setScoring] = useState(false);
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
@@ -117,20 +119,22 @@ export function JdStep({ jdRaw, jd, onChange, onBack, onGenerate, generating, pr
         </Card>
       )}
 
-      <div className="flex justify-between">
-        <Button variant="secondary" onClick={onBack}>
-          ← Back
-        </Button>
-        <Button onClick={() => onGenerate()} disabled={!jd || generating}>
-          {generating ? (
-            <>
-              <Spinner /> Generating CV (can take a minute)…
-            </>
-          ) : (
-            "Transform to JD-matched CV →"
-          )}
-        </Button>
-      </div>
+      {!hideNav && (
+        <div className="flex justify-between">
+          <Button variant="secondary" onClick={onBack}>
+            ← Back
+          </Button>
+          <Button onClick={() => onGenerate()} disabled={!jd || generating}>
+            {generating ? (
+              <>
+                <Spinner /> Generating CV (can take a minute)…
+              </>
+            ) : (
+              "Transform to JD-matched CV →"
+            )}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

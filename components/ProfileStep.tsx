@@ -11,9 +11,11 @@ type Props = {
   onChange: (p: CandidateProfile) => void;
   onNext: () => void;
   initialTab?: "upload" | "manual";
+  /** Hide the own "Next" button when the page has its own create button. */
+  hideNext?: boolean;
 };
 
-export function ProfileStep({ profile, onChange, onNext, initialTab = "upload" }: Props) {
+export function ProfileStep({ profile, onChange, onNext, initialTab = "upload", hideNext = false }: Props) {
   const [tab, setTab] = useState<"upload" | "manual">(initialTab);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -100,13 +102,17 @@ export function ProfileStep({ profile, onChange, onNext, initialTab = "upload" }
         </>
       )}
 
-      <div className="flex justify-end">
-        <Button onClick={onNext} disabled={!ready}>
-          Next: Job description →
-        </Button>
-      </div>
-      {!ready && (
-        <p className="text-right text-xs text-slate-400">Add your name and at least one work experience entry to continue.</p>
+      {!hideNext && (
+        <>
+          <div className="flex justify-end">
+            <Button onClick={onNext} disabled={!ready}>
+              Next: Job description →
+            </Button>
+          </div>
+          {!ready && (
+            <p className="text-right text-xs text-slate-400">Add your name and at least one work experience entry to continue.</p>
+          )}
+        </>
       )}
     </div>
   );

@@ -49,7 +49,7 @@ In "changes", describe layout edits plainly, e.g. "Layout: font size 10pt", "Mov
 
 ## Defaults (apply only when the candidate has not said otherwise)
 - Keep facts (employers, titles, dates, education, certifications) as they are unless asked to change them.
-- Keep exactly 2 quantified bullets (isQuantified = true), each with a metricMethod stated in the bullet text, unless the candidate asks for a different number.
+- Keep at most 2 quantified bullets per role (isQuantified = true), each with a metricMethod stated in the bullet text, unless the candidate asks for a different number.
 - Content the candidate explicitly dictated or asked for: source = "rephrased". New content you invent on your own initiative that isn't backed by the profile: source = "ai_suggested".
 - Keep bullets whose source is "user_confirmed" unchanged unless the message targets them.
 - Change only what is asked for and keep everything else identical.

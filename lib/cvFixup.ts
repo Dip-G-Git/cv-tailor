@@ -4,7 +4,7 @@ import type { CheckResult, JDProfile, TailoredCV } from "./schemas";
 /**
  * Checklist items a rewrite cannot fix. They depend on the candidate's own data (contact details,
  * dates, education, skills count, latest job title) or they conflict with a hard rule
- * (exactly 2 quantified bullets, so the 20-50% metric share cannot pass without invented numbers).
+ * (at most 2 quantified bullets per role, so the 20-50% metric share cannot pass without invented numbers).
  * They are reported to the user instead of sent back to the model.
  */
 export const UNFIXABLE_CHECKS = new Set([

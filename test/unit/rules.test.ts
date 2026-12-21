@@ -20,10 +20,12 @@ describe("validateCv", () => {
     );
   });
 
-  it("requires exactly two quantified bullets by default", () => {
+  it("allows at most two quantified bullets per role by default", () => {
     const cv = makeCv();
-    cv.experience[1].bullets[0].isQuantified = false;
-    expect(validateCv(cv, makeProfile())).toContain("Exactly 2 bullets must have isQuantified = true (got 1).");
+    expect(validateCv(cv, makeProfile())).toEqual([]);
+    cv.experience[1].bullets.push({ ...cv.experience[1].bullets[0], text: "Led a team of 4 engineers" });
+    cv.experience[1].bullets.forEach((b) => (b.isQuantified = true));
+    expect(validateCv(cv, makeProfile()).some((e) => e.includes("The limit is 2 per role"))).toBe(true);
   });
 
   it("requires a metricMethod on every quantified bullet", () => {
@@ -36,7 +38,7 @@ describe("validateCv", () => {
   it("rejects numbers in bullets that are not quantified", () => {
     const cv = makeCv();
     cv.experience[0].bullets[1].text = "Cut support tickets by 20% across the team";
-    expect(validateCv(cv, makeProfile()).some((e) => e.includes("Only the 2 quantified bullets may contain metrics"))).toBe(true);
+    expect(validateCv(cv, makeProfile()).some((e) => e.includes("Only quantified bullets may contain metrics"))).toBe(true);
   });
 
   it("checks per-role bullet counts when the profile sets them", () => {
