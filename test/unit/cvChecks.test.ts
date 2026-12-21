@@ -55,6 +55,18 @@ describe("runChecks", () => {
     expect(result.detail).toBe("team player");
   });
 
+  it("flags big words and lists the plain word to use instead", () => {
+    const cv = makeCv({ summary: "Frontend engineer who will leverage robust, cutting-edge tools." });
+    const result = check(runChecks(cv, makeJd()), "Plain English: no jargon or fancy words");
+    expect(result.pass).toBe(false);
+    expect(result.detail).toBe("Replace: leverage, robust, cutting-edge");
+  });
+
+  it("passes plain wording in the plain English check", () => {
+    const cv = makeCv({ summary: "Frontend engineer who builds clear screens in React and TypeScript." });
+    expect(check(runChecks(cv, makeJd()), "Plain English: no jargon or fancy words").pass).toBe(true);
+  });
+
   it("requires two quantified achievements and reports how many bullets carry metrics", () => {
     const result = check(runChecks(makeCv(), makeJd()), "2+ quantified achievements");
     expect(result.pass).toBe(true);
