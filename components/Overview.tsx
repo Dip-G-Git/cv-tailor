@@ -17,13 +17,15 @@ type Props = {
   onRenameCv: (appId: string, cvId: string, name: string) => void;
   onDuplicateCv: (appId: string, cvId: string) => void;
   onDeleteCv: (appId: string, cvId: string) => void;
+  /** Visitors without an account: Download asks them to log in instead. */
+  onDownloadRequested?: () => void;
 };
 
 /**
  * The CV list: one row per CV. A record's role, company and URL are shared by all of its CVs,
  * so editing them on one row updates the others for the same role.
  */
-export function Overview({ apps, onOpenCv, onNew, onTailor, onEdit, onRenameCv, onDuplicateCv, onDeleteCv }: Props) {
+export function Overview({ apps, onOpenCv, onNew, onTailor, onEdit, onRenameCv, onDuplicateCv, onDeleteCv, onDownloadRequested }: Props) {
   const sorted = [...apps].sort((a, b) => b.updatedAt - a.updatedAt);
   const rows = sorted.flatMap((app) => listCvs(app.session).map((cv) => ({ app, cv })));
 
@@ -55,6 +57,7 @@ export function Overview({ apps, onOpenCv, onNew, onTailor, onEdit, onRenameCv, 
             onRenameCv={onRenameCv}
             onDuplicateCv={onDuplicateCv}
             onDeleteCv={onDeleteCv}
+            onDownloadRequested={onDownloadRequested}
           />
         ))}
       </ul>
@@ -73,6 +76,7 @@ function CvRow({
   onRenameCv,
   onDuplicateCv,
   onDeleteCv,
+  onDownloadRequested,
 }: {
   app: AppRecord;
   cvId: string;
@@ -84,6 +88,7 @@ function CvRow({
   onRenameCv: (appId: string, cvId: string, name: string) => void;
   onDuplicateCv: (appId: string, cvId: string) => void;
   onDeleteCv: (appId: string, cvId: string) => void;
+  onDownloadRequested?: () => void;
 }) {
   const saved = { label: app.label, company: app.company ?? "", url: app.url, cvName };
   const [draft, setDraft] = useState(saved);
@@ -100,6 +105,7 @@ function CvRow({
 
   async function download(kind: "pdf" | "docx") {
     if (!cv) return;
+    if (onDownloadRequested) return onDownloadRequested();
     setRowError(null);
     const base = fileBaseName(cv, jobTitle);
     try {

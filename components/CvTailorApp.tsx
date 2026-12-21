@@ -23,6 +23,7 @@ import { takePendingAction } from "@/lib/pendingAction";
 import { describeLayoutChange, resolveLayout, TAILORED_MAX_PAGES, tighteningSteps, withLayout } from "@/lib/layout";
 import { postJson } from "@/lib/client/api";
 import { clearLocalApps, deleteApp as deleteAppRemote, fetchApps, loadUi, localApps, putApp, saveUi } from "@/lib/client/sync";
+import { clearAnonApps, loadAnonApps, saveAnonApps } from "@/lib/client/anonymous";
 import { applyProfileFacts, syncProfileFromCv } from "@/lib/rules";
 import { cvToPlainText, downloadBlob, fileBaseName } from "@/lib/export/format";
 import { jdMatchScore } from "@/lib/jdMatch";
@@ -45,7 +46,27 @@ const WIDTH_KEY = "cv-tailor-width-v1";
 
 const STEPS = ["Your profile", "Job description", "Tailored CV"] as const;
 
-export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOutAction: () => Promise<void> }) {
+const VISITOR: AccountUser = { name: null, email: null, image: null };
+
+/**
+ * The CV workspace. Signed in, work lives in the account. A visitor (`anonymous`) works in this browser:
+ * nothing is saved to the account, and Download asks them to log in. Their work moves into the account at login.
+ */
+export function CvTailorApp({
+  user: signedIn,
+  signOutAction,
+  signInAction,
+  anonymous = false,
+}: {
+  user: AccountUser | null;
+  signOutAction?: () => Promise<void>;
+  signInAction?: () => Promise<void>;
+  anonymous?: boolean;
+}) {
+  const user: AccountUser = signedIn ?? VISITOR;
+  const signInFormRef = useRef<HTMLFormElement>(null);
+  /** Visitors who press Download are sent to Google sign-in. Their work is already kept in this browser. */
+  const requireLogin = () => signInFormRef.current?.requestSubmit();
   const [store, setStore] = useState<Store>({ apps: [], activeId: null, view: "work" });
   const [loaded, setLoaded] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -57,6 +78,7 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
   const [details, setDetails] = useState<ProfileDetails>(() => defaultProfileDetails(user));
   // Profile details live on the account. A copy from the old browser-only version is moved over once.
   useEffect(() => {
+    if (anonymous) return;
     let cancelled = false;
     (async () => {
       try {
@@ -75,7 +97,7 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [anonymous]);
   /** Real page count of the current CV's PDF export (null while measuring). */
   const [pageCount, setPageCount] = useState<number | null>(null);
 
@@ -98,9 +120,17 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
     let cancelled = false;
     (async () => {
       try {
-        let apps = await fetchApps();
+        let apps = anonymous ? loadAnonApps() : await fetchApps();
         const known = new Set(apps.map((a) => a.id));
         apps.forEach((a) => synced.current.set(a.id, JSON.stringify(a)));
+        // Work a visitor did before logging in moves into the account, once.
+        const visitor = anonymous ? [] : loadAnonApps();
+        if (visitor.length) {
+          for (const a of visitor) await putApp(a);
+          visitor.forEach((a) => synced.current.set(a.id, JSON.stringify(a)));
+          clearAnonApps();
+          apps = [...apps, ...visitor];
+        }
         const local = apps.length === 0 ? localApps() : [];
         if (local.length) {
           for (const a of local) await putApp(a);
@@ -117,9 +147,11 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
         // A row the visitor filled in before signing in becomes a new record, with its URL.
         const pending = takePendingAction();
         if (pending) {
+          const base = initialSession();
           const rec = newRecord({
-            ...initialSession(),
+            ...base,
             profileMode: pending.action === "upload" ? "upload" : "manual",
+            jdRaw: pending.jd || base.jdRaw,
           });
           rec.url = pending.url;
           apps = [...apps, rec];
@@ -135,13 +167,18 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [anonymous]);
 
   // Save changes to the database shortly after the last edit.
   useEffect(() => {
     if (!loaded) return;
     saveUi({ activeId: store.activeId, view: store.view });
     const t = setTimeout(async () => {
+      if (anonymous) {
+        saveAnonApps(store.apps);
+        setSaveError(null);
+        return;
+      }
       try {
         const ids = new Set(store.apps.map((a) => a.id));
         for (const a of store.apps) {
@@ -161,7 +198,7 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
       }
     }, 800);
     return () => clearTimeout(t);
-  }, [store, loaded]);
+  }, [store, loaded, anonymous]);
 
   const activeApp: AppRecord | undefined = store.apps.find((a) => a.id === store.activeId);
   const session: Session = activeApp?.session ?? initialSession();
@@ -501,6 +538,7 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
 
   async function exportAs(kind: "pdf" | "docx" | "text") {
     if (!cv) return;
+    if (anonymous) return requireLogin();
     const base = fileBaseName(cv, session.jd?.jobTitle || session.profile.headlineTitle);
     try {
       if (kind === "pdf") {
@@ -597,11 +635,24 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
               );
             })}
           </nav>
-          <AccountMenu
-            user={user}
-            onProfile={() => setStore((st) => ({ ...st, view: "profile" }))}
-            onSignOut={signOutAction}
-          />
+          {anonymous || !signOutAction ? (
+            <>
+              <form ref={signInFormRef} action={signInAction} className="hidden" aria-hidden />
+              <button
+                type="button"
+                onClick={requireLogin}
+                className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-green-700"
+              >
+                Log in
+              </button>
+            </>
+          ) : (
+            <AccountMenu
+              user={user}
+              onProfile={() => setStore((st) => ({ ...st, view: "profile" }))}
+              onSignOut={signOutAction}
+            />
+          )}
         </div>
       </header>
 
@@ -647,6 +698,7 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
             onRenameCv={renameCvRow}
             onDuplicateCv={duplicateCv}
             onDeleteCv={deleteCv}
+            onDownloadRequested={anonymous ? requireLogin : undefined}
           />
         )}
 

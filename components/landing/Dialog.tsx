@@ -10,7 +10,7 @@ export function Dialog({ label, title, children, wide = false }: { label: string
       <button
         type="button"
         onClick={() => ref.current?.showModal()}
-        className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition-colors hover:border-green-600 hover:text-green-700"
+        className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition-colors hover:border-blue-600 hover:text-blue-700"
       >
         {label}
       </button>
