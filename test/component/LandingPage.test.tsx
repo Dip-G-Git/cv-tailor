@@ -5,18 +5,22 @@ import { LandingPage } from "@/components/landing/LandingPage";
 import { FAQ, PRICING, TESTIMONIALS } from "@/components/landing/content";
 import { APP_NAME } from "@/lib/brand";
 
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+
 beforeEach(() => {
   sessionStorage.clear();
-  // jsdom does not submit forms; the row actions call requestSubmit to start Google sign-in.
+  localStorage.clear();
+  push.mockClear();
   HTMLFormElement.prototype.requestSubmit = vi.fn();
 });
 afterEach(cleanup);
 
 describe("LandingPage (one screen)", () => {
-  it("shows the app name and a Google log in button at the top right", () => {
+  it("shows the app name and a Login button at the top right", () => {
     render(<LandingPage signInAction={vi.fn()} />);
     expect(screen.getAllByText(APP_NAME).length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: "Log in with Google" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Login" })).toBeTruthy();
   });
 
   it("has no login or sign-up form fields", () => {
@@ -24,29 +28,49 @@ describe("LandingPage (one screen)", () => {
     expect(screen.queryByLabelText(/email|password/i)).toBeNull();
   });
 
-  it("shows the centre table with an empty row of actions", () => {
+  it("offers the two start buttons, the URL or description choice and the create button", () => {
     render(<LandingPage signInAction={vi.fn()} />);
-    expect(screen.getByRole("button", { name: "Upload my CV to match job description" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Create new CV" })).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Apply for job" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Upload CV to match job description" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Create new CV to match job description" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Job application URL" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Job description" })).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Create job-matched CV" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("shows the empty job row with its actions disabled", () => {
+    render(<LandingPage signInAction={vi.fn()} />);
+    expect((screen.getByRole("button", { name: "Apply Job" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Word" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("enables Apply and the open link once a job URL is typed", () => {
+  it("enables the open link and create button once a job URL is typed", () => {
     render(<LandingPage signInAction={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Job application URL"), { target: { value: "jobs.example.com/1" } });
-    expect((screen.getByRole("button", { name: "Apply for job" }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.change(screen.getByRole("textbox", { name: "Job application URL" }), { target: { value: "jobs.example.com/1" } });
     expect(screen.getByRole("link", { name: "Open job application link" }).getAttribute("href")).toBe("https://jobs.example.com/1");
+    expect((screen.getByRole("button", { name: "Create job-matched CV" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("keeps the typed URL and the chosen action for after sign-in", () => {
+  it("keeps the typed URL and the chosen action, then opens the workspace", () => {
     render(<LandingPage signInAction={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Job application URL"), { target: { value: "https://jobs.example.com/9" } });
-    fireEvent.click(screen.getByRole("button", { name: "Upload my CV to match job description" }));
-    expect(HTMLFormElement.prototype.requestSubmit).toHaveBeenCalled();
+    fireEvent.change(screen.getByRole("textbox", { name: "Job application URL" }), { target: { value: "https://jobs.example.com/9" } });
+    fireEvent.click(screen.getByRole("button", { name: "Upload CV to match job description" }));
     expect(JSON.parse(sessionStorage.getItem("cvtailor.pendingAction") ?? "null")).toEqual({
       action: "upload",
       url: "https://jobs.example.com/9",
+      jd: "",
+    });
+    expect(push).toHaveBeenCalledWith("/work");
+  });
+
+  it("keeps a pasted job description when the job is described by text", () => {
+    render(<LandingPage signInAction={vi.fn()} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Job description" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Job description" }), { target: { value: "Backend engineer, Go" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create job-matched CV" }));
+    expect(JSON.parse(sessionStorage.getItem("cvtailor.pendingAction") ?? "null")).toEqual({
+      action: "matched",
+      url: "",
+      jd: "Backend engineer, Go",
     });
   });
 

@@ -38,7 +38,7 @@ body {
 .landing-blob-slow { animation: landing-blob 22s ease-in-out infinite reverse; }
 
 .landing-gradient {
-  background: linear-gradient(120deg, #15803d, #16a34a, #10b981, #15803d);
+  background: linear-gradient(120deg, #1d4ed8, #2563eb, #0ea5e9, #1d4ed8);
   background-size: 300% 300%;
   animation: landing-gradient 12s ease infinite;
 }
@@ -69,7 +69,7 @@ body {
   60%, 100% { width: 100%; }
 }
 .cv-ring {
-  background: conic-gradient(#16a34a 0 87%, #e2e8f0 87% 100%);
+  background: conic-gradient(#2563eb 0 87%, #e2e8f0 87% 100%);
   animation: cv-spin-in 1s ease-out both;
 }
 @keyframes cv-spin-in {

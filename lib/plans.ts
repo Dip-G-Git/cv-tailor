@@ -40,6 +40,8 @@ export async function releasePremiumCv(userId: string, month: string): Promise<v
  * a free user's first one each month gets the write model, the rest get the free model.
  */
 export async function modelsFor(userId: string, opts: { cvGeneration?: boolean } = {}) {
+  // Visitors without an account have no row to read, and always get the free model.
+  if (userId.startsWith("anon:")) return { parse: FREE_MODEL, write: FREE_MODEL, premiumMonth: null };
   const plan = await planFor(userId);
   if (plan === "free" && opts.cvGeneration) {
     const premiumMonth = await claimPremiumCv(userId);
