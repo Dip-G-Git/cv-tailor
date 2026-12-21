@@ -6,8 +6,11 @@ import {
   addCv,
   deleteActiveCv,
   displayLabel,
+  duplicateCvById,
   listCvs,
+  removeCvById,
   renameCv,
+  renameCvById,
   switchCv,
   initialSession,
   newRecord,
@@ -122,21 +125,54 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
       apps: st.apps.map((a) => (a.id === st.activeId ? { ...a, updatedAt: Date.now(), session: fn(a.session) } : a)),
     }));
   /** Edits a record's role name, job URL and CV name (the CV name lives in the session). */
-  const patchApp = (id: string, patch: { label?: string; url?: string; cvName?: string }) =>
+  const patchApp = (id: string, patch: { label?: string; url?: string; company?: string }) =>
     setStore((st) => ({
       ...st,
-      apps: st.apps.map((a) => {
-        if (a.id !== id) return a;
-        const { cvName, ...rest } = patch;
-        const session = cvName !== undefined ? { ...a.session, cvName: cvName || undefined } : a.session;
-        return { ...a, ...rest, session, updatedAt: Date.now() };
-      }),
+      apps: st.apps.map((a) => (a.id === id ? { ...a, ...patch, updatedAt: Date.now() } : a)),
+    }));
+  /** Changes one record's working session (its CVs). */
+  const updateSession = (id: string, fn: (s: Session) => Session) =>
+    setStore((st) => ({
+      ...st,
+      apps: st.apps.map((a) => (a.id === id ? { ...a, updatedAt: Date.now(), session: fn(a.session) } : a)),
     }));
   const busy = generating || refining;
 
   function openApp(id: string) {
     setError(null);
     setStore((st) => ({ ...st, activeId: id, view: "work" }));
+  }
+  /** Opens one CV of a record in the editor, making it the active CV. */
+  function openCv(id: string, cvId: string) {
+    setError(null);
+    setStore((st) => ({
+      ...st,
+      activeId: id,
+      view: "work",
+      apps: st.apps.map((a) => {
+        if (a.id !== id) return a;
+        const active = listCvs(a.session).find((c) => c.active)?.id;
+        return active === cvId ? a : { ...a, session: switchCv(a.session, cvId) };
+      }),
+    }));
+  }
+  function duplicateCv(id: string, cvId: string) {
+    const app = store.apps.find((a) => a.id === id);
+    const source = app && listCvs(app.session).find((c) => c.id === cvId);
+    if (!source) return;
+    const name = prompt("Name for the copy?", `${source.name} copy`);
+    if (name?.trim()) updateSession(id, (s) => duplicateCvById(s, cvId, name.trim()));
+  }
+  function renameCvRow(id: string, cvId: string, name: string) {
+    updateSession(id, (s) => renameCvById(s, cvId, name));
+  }
+  /** Deletes one CV. The record's last CV deletes the whole record. */
+  function deleteCv(id: string, cvId: string) {
+    const app = store.apps.find((a) => a.id === id);
+    if (!app) return;
+    if (listCvs(app.session).length <= 1) return deleteApp(id);
+    const name = listCvs(app.session).find((c) => c.id === cvId)?.name ?? "this CV";
+    if (confirm(`Delete "${name}"?`)) updateSession(id, (s) => removeCvById(s, cvId));
   }
   /** New record from the overview: with a parsed old CV, or blank to enter details by hand. */
   function createApp(profile?: CandidateProfile) {
@@ -531,10 +567,12 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
         {store.view === "overview" && (
           <Overview
             apps={store.apps}
-            onOpen={openApp}
             onNew={() => createApp()}
-            onDelete={deleteApp}
+            onOpenCv={openCv}
             onEdit={patchApp}
+            onRenameCv={renameCvRow}
+            onDuplicateCv={duplicateCv}
+            onDeleteCv={deleteCv}
           />
         )}
 

@@ -15,6 +15,7 @@ export async function GET() {
         id: r.id,
         label: r.label,
         url: r.url,
+        company: r.company,
         createdAt: r.createdAt.getTime(),
         updatedAt: r.updatedAt.getTime(),
         session: r.session,

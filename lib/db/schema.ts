@@ -27,6 +27,8 @@ export const applications = pgTable(
     userId: text("user_id").notNull(),
     label: text("label").notNull().default(""),
     url: text("url").notNull().default(""),
+    /** Company the role is with (shared by all CVs of the same record). */
+    company: text("company").notNull().default(""),
     session: jsonb("session").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
