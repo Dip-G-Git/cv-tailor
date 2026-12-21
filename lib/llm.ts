@@ -46,6 +46,12 @@ function toLlmError(err: unknown): unknown {
   if (err instanceof Anthropic.APIError) {
     return new LlmError(`AI service error (${err.status ?? "network"}): ${err.message}`);
   }
+  // Any other SDK failure while reading a reply (for example, a reply that is not valid JSON)
+  // has an internal message. Log it and show the user a plain one.
+  if (err instanceof Anthropic.AnthropicError) {
+    console.error("[llm] could not read the AI reply:", err.message);
+    return new LlmError("The AI's reply couldn't be read. Try again.", 502);
+  }
   if (err instanceof Error && /authentication method/i.test(err.message)) {
     return new LlmError("ANTHROPIC_API_KEY is not set. Add it to .env.local and restart the server.", 500);
   }
@@ -63,10 +69,16 @@ function checkStopReason(stopReason: Anthropic.Message["stop_reason"]) {
 
 /** One streamed call; returns the reply's text. Checks stop_reason so a cut-off reply is reported as such. */
 async function streamText(params: Parameters<typeof client.messages.stream>[0]): Promise<string> {
+  const stream = client.messages.stream(params);
   let message;
   try {
-    message = await client.messages.stream(params).finalMessage();
+    message = await stream.finalMessage();
   } catch (err) {
+    // A reply cut off at max_tokens can fail inside the SDK before stop_reason is returned.
+    // The partial message still carries it.
+    if (stream.currentMessage?.stop_reason === "max_tokens") {
+      throw new LlmError("The AI response was cut off (too long). Try asking for less at once.", 502);
+    }
     throw toLlmError(err);
   }
   checkStopReason(message.stop_reason);
