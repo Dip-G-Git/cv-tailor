@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { type AppRecord, cvVersion, displayLabel, listCvs, safeUrl } from "@/lib/applications";
 import { downloadBlob, fileBaseName } from "@/lib/export/format";
-import { Button, Card, ErrorBox, Field, Input } from "./ui";
+import { Button, ErrorBox, Field, Input } from "./ui";
 
 type Props = {
   apps: AppRecord[];
@@ -11,6 +11,8 @@ type Props = {
   onOpenCv: (appId: string, cvId: string) => void;
   /** Opens the create page (screen 1) with a blank CV. */
   onNew: () => void;
+  /** Opens a record at the job-description step to make a new CV tailored to that job. */
+  onTailor: (appId: string) => void;
   onEdit: (appId: string, patch: { label?: string; company?: string; url?: string }) => void;
   onRenameCv: (appId: string, cvId: string, name: string) => void;
   onDuplicateCv: (appId: string, cvId: string) => void;
@@ -21,13 +23,14 @@ type Props = {
  * The CV list: one row per CV. A record's role, company and URL are shared by all of its CVs,
  * so editing them on one row updates the others for the same role.
  */
-export function Overview({ apps, onOpenCv, onNew, onEdit, onRenameCv, onDuplicateCv, onDeleteCv, fullWidth = false }: Props & { fullWidth?: boolean }) {
+export function Overview({ apps, onOpenCv, onNew, onTailor, onEdit, onRenameCv, onDuplicateCv, onDeleteCv }: Props) {
   const sorted = [...apps].sort((a, b) => b.updatedAt - a.updatedAt);
   const rows = sorted.flatMap((app) => listCvs(app.session).map((cv) => ({ app, cv })));
 
+  // Fills the space under the header exactly. Only the list scrolls, so the page never does.
   return (
-    <div className={`${fullWidth ? "w-full" : "mx-auto max-w-6xl"} flex flex-col gap-6`}>
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-hidden">
+      <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-3xl font-semibold tracking-tight text-slate-900">My CVs</h2>
           <p className="mt-1 text-sm text-slate-500">
@@ -37,8 +40,8 @@ export function Overview({ apps, onOpenCv, onNew, onEdit, onRenameCv, onDuplicat
         <Button onClick={onNew}>+ Create CV</Button>
       </div>
 
-      <div className="flex flex-col gap-4">
-        {rows.length === 0 && <p className="text-sm text-slate-500">No CVs yet. Create your first one.</p>}
+      <ul className="min-h-0 flex-1 space-y-3 overflow-y-auto overflow-x-hidden pr-1">
+        {rows.length === 0 && <li className="text-sm text-slate-500">No CVs yet. Create your first one.</li>}
         {rows.map(({ app, cv }) => (
           <CvRow
             key={`${app.id}:${cv.id}`}
@@ -47,13 +50,14 @@ export function Overview({ apps, onOpenCv, onNew, onEdit, onRenameCv, onDuplicat
             cvName={cv.name}
             sharedCount={listCvs(app.session).length}
             onOpenCv={onOpenCv}
+            onTailor={onTailor}
             onEdit={onEdit}
             onRenameCv={onRenameCv}
             onDuplicateCv={onDuplicateCv}
             onDeleteCv={onDeleteCv}
           />
         ))}
-      </div>
+      </ul>
     </div>
   );
 }
@@ -64,6 +68,7 @@ function CvRow({
   cvName,
   sharedCount,
   onOpenCv,
+  onTailor,
   onEdit,
   onRenameCv,
   onDuplicateCv,
@@ -74,6 +79,7 @@ function CvRow({
   cvName: string;
   sharedCount: number;
   onOpenCv: (appId: string, cvId: string) => void;
+  onTailor: (appId: string) => void;
   onEdit: (appId: string, patch: { label?: string; company?: string; url?: string }) => void;
   onRenameCv: (appId: string, cvId: string, name: string) => void;
   onDuplicateCv: (appId: string, cvId: string) => void;
@@ -110,17 +116,17 @@ function CvRow({
   }
 
   return (
-    <Card>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1.3fr]">
-        <Field label="Role name">
+    <li className="min-w-0 rounded-3xl border border-slate-200 bg-white p-4 shadow-[0_2px_12px_rgba(0,0,0,.05)] sm:p-5">
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Field label="Company name">
+          <Input value={draft.company} placeholder="e.g. Acme Ltd" onChange={(e) => setDraft({ ...draft, company: e.target.value })} />
+        </Field>
+        <Field label="Role">
           <Input
             value={draft.label}
             placeholder={displayLabel({ ...app, label: "" })}
             onChange={(e) => setDraft({ ...draft, label: e.target.value })}
           />
-        </Field>
-        <Field label="Company name">
-          <Input value={draft.company} placeholder="e.g. Acme Ltd" onChange={(e) => setDraft({ ...draft, company: e.target.value })} />
         </Field>
         <Field label="CV name">
           <Input value={draft.cvName} placeholder="CV 1" onChange={(e) => setDraft({ ...draft, cvName: e.target.value })} />
@@ -130,10 +136,8 @@ function CvRow({
         </Field>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
-        <Button disabled={!dirty} onClick={save}>
-          Save
-        </Button>
+      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+        <Button onClick={() => onTailor(app.id)}>Create job-matched CV</Button>
         <Button variant="secondary" onClick={() => onOpenCv(app.id, cvId)}>
           Edit CV
         </Button>
@@ -150,30 +154,33 @@ function CvRow({
             rel="noopener noreferrer"
             className="inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:border-slate-900"
           >
-            Apply for job ↗
+            Apply job ↗
           </a>
         ) : (
           <span className="inline-flex cursor-not-allowed items-center rounded-full border border-slate-200 px-4 py-2 text-sm text-slate-400">
-            Apply for job
+            Apply job
           </span>
         )}
+        <Button variant="secondary" disabled={!dirty} onClick={save}>
+          Save
+        </Button>
         <Button variant="secondary" onClick={() => onDuplicateCv(app.id, cvId)}>
           Duplicate
         </Button>
         <div className="ml-auto">
           <Button variant="danger" onClick={() => onDeleteCv(app.id, cvId)}>
-            Delete
+            Delete CV
           </Button>
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
         {sharedCount > 1 && <span>Role, company and URL are shared by the {sharedCount} CVs for this role.</span>}
         <span className="ml-auto">Updated {new Date(app.updatedAt).toLocaleDateString()}</span>
       </div>
       <div className="mt-2">
         <ErrorBox message={rowError} />
       </div>
-    </Card>
+    </li>
   );
 }

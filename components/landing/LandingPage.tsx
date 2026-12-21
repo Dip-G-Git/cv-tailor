@@ -57,10 +57,8 @@ export function LandingPage({ signInAction }: Props) {
             </p>
           </div>
 
-          <div id="start" className="landing-rise scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-8 shadow-[0_12px_40px_rgba(0,0,0,.08)]" style={{ animationDelay: "200ms" }}>
-            <h2 className="text-2xl font-semibold tracking-tight">Log in or sign up</h2>
-            <p className="mt-2 text-sm text-slate-600">New here? Continuing with Google creates your account.</p>
-            <form className="mt-6" action={signInAction}>
+          <div id="start" className="landing-rise scroll-mt-24 flex flex-col items-start rounded-3xl border border-slate-200 bg-white p-8 shadow-[0_12px_40px_rgba(0,0,0,.08)] lg:items-stretch" style={{ animationDelay: "200ms" }}>
+            <form action={signInAction} className="w-full">
               <button
                 type="submit"
                 className="flex w-full items-center justify-center gap-3 rounded-full border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition-colors hover:border-slate-900"
@@ -74,7 +72,7 @@ export function LandingPage({ signInAction }: Props) {
                 Continue with Google
               </button>
             </form>
-            <p className="mt-6 text-xs text-slate-500">By continuing you agree to use {APP_NAME} for your own applications.</p>
+            <p className="mt-5 text-xs text-slate-500">New here? Continuing with Google creates your account. By continuing you agree to use {APP_NAME} for your own applications.</p>
           </div>
         </div>
       </section>
