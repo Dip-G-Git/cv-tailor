@@ -11,7 +11,7 @@ const FRAMES = [
  * Product walkthrough. Shows a real video when PROMO_VIDEO_URL is set, otherwise an animated
  * CSS mock of the app that loops through the four steps. Pure CSS, so it stays light.
  */
-export function ProductWalkthrough() {
+export function ProductWalkthrough({ compact = false }: { compact?: boolean }) {
   if (PROMO_VIDEO_URL) {
     const isFile = /\.(mp4|webm)(\?|$)/i.test(PROMO_VIDEO_URL);
     return (
@@ -26,17 +26,17 @@ export function ProductWalkthrough() {
   }
 
   return (
-    <figure className="mx-auto max-w-4xl">
-      <div className="relative aspect-[16/10] overflow-hidden rounded-3xl border border-slate-200 bg-slate-50 shadow-[0_20px_60px_rgba(0,0,0,.12)]" role="img" aria-label="Animated walkthrough: upload a CV, paste a job, see the score, download the CV">
+    <figure className={compact ? "h-full w-full" : "mx-auto max-w-4xl"}>
+      <div className={`relative overflow-hidden rounded-3xl border border-slate-200 bg-slate-50 shadow-[0_20px_60px_rgba(0,0,0,.12)] ${compact ? "h-full" : "aspect-[16/10]"}`} role="img" aria-label="Animated walkthrough: upload a CV, paste a job, see the score, download the CV">
         <div className="absolute inset-x-0 top-0 flex items-center gap-1.5 border-b border-slate-200 bg-white px-4 py-3">
           <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
           <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
           <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
         </div>
         {FRAMES.map((f, i) => (
-          <div key={f.label} className="cv-frame absolute inset-x-0 bottom-0 top-10 p-6 sm:p-10" style={{ animationDelay: `${-i * 3}s` }}>
+          <div key={f.label} className={`cv-frame absolute inset-x-0 bottom-0 top-10 ${compact ? "p-4" : "p-6 sm:p-10"}`} style={{ animationDelay: `${-i * 3}s` }}>
             <p className="text-xs font-semibold uppercase tracking-wider text-green-700">{f.label}</p>
-            <p className="mt-1 text-sm text-slate-600">{f.body}</p>
+            {!compact && <p className="mt-1 text-sm text-slate-600">{f.body}</p>}
             {i === 0 && (
               <div className="mt-6 flex items-center gap-4 rounded-2xl border border-dashed border-green-400 bg-white p-5">
                 <span className="flex h-12 w-10 items-center justify-center rounded-md bg-green-600 text-xs font-bold text-white">PDF</span>
@@ -77,9 +77,11 @@ export function ProductWalkthrough() {
           </div>
         ))}
       </div>
-      <figcaption className="mt-4 text-center text-sm text-slate-500">
-        Animated preview. Replace with a real demo video by setting PROMO_VIDEO_URL.
-      </figcaption>
+      {!compact && (
+        <figcaption className="mt-4 text-center text-sm text-slate-500">
+          Animated preview. Replace with a real demo video by setting PROMO_VIDEO_URL.
+        </figcaption>
+      )}
     </figure>
   );
 }

@@ -6,23 +6,6 @@
 /** Set to an MP4 URL or an embed URL (YouTube, Vimeo, Loom) to replace the animated walkthrough. */
 export const PROMO_VIDEO_URL = "";
 
-export const STEPS = [
-  { title: "Upload your CV", body: "Drop in a PDF, Word or text file. We turn it into editable details in seconds." },
-  { title: "Paste the job", body: "Add the job description or its link. We pick out the keywords the employer cares about." },
-  { title: "See your match", body: "Get a JD match score, a CV score and a checklist of what to fix before you apply." },
-  { title: "Tailor and download", body: "Ask for changes in plain English, then download a two-page Word or PDF CV." },
-];
-
-export const FEATURES = [
-  { title: "JD match score", body: "A clear percentage showing how well your CV matches this specific job." },
-  { title: "CV score", body: "A separate score for the CV itself: structure, clarity and impact." },
-  { title: "Keyword panel", body: "The terms the job asks for, and which ones your CV already covers." },
-  { title: "Checklist panel", body: "Concrete fixes, one by one, so nothing important is left out." },
-  { title: "AI prompt editor", body: "Type \u201cmake the summary shorter\u201d and watch the CV update straight away." },
-  { title: "Word and PDF", body: "Download an editable Word file or a print-ready PDF in one click." },
-  { title: "Two pages, plain English", body: "Short, readable CVs with a two-page limit and no jargon added." },
-];
-
 export const PRICING = [
   {
     name: "Weekly",
