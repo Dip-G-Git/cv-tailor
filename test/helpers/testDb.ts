@@ -30,7 +30,7 @@ export function testDb(): PgliteDatabase<typeof schema> {
 }
 
 export async function clearTestDb(): Promise<void> {
-  await client?.exec("TRUNCATE applications, user_plans, user_monthly_usage");
+  await client?.exec("TRUNCATE applications, user_plans, user_monthly_usage, user_profiles");
 }
 
 export async function closeTestDb(): Promise<void> {
