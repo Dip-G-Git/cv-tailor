@@ -23,7 +23,7 @@ import { cvToPlainText, downloadBlob, fileBaseName } from "@/lib/export/format";
 import { jdMatchScore } from "@/lib/jdMatch";
 import { buildRuleScore } from "@/lib/ruleScore";
 import type { CandidateProfile, ScoreReport, TailoredCV } from "@/lib/schemas";
-import { ScoreView } from "./ScoreView";
+import { ScoreBadge, ScoreView } from "./ScoreView";
 import { ChatPanel, type ChatMessage } from "./ChatPanel";
 import { Overview } from "./Overview";
 import { AccountMenu, type AccountUser, FullScreenLoader, loadProfileDetails, ProfilePage, type ProfileDetails, saveProfileDetails } from "./Account";
@@ -121,8 +121,17 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
       ...st,
       apps: st.apps.map((a) => (a.id === st.activeId ? { ...a, updatedAt: Date.now(), session: fn(a.session) } : a)),
     }));
-  const patchApp = (id: string, patch: Partial<Pick<AppRecord, "label" | "url">>) =>
-    setStore((st) => ({ ...st, apps: st.apps.map((a) => (a.id === id ? { ...a, ...patch, updatedAt: Date.now() } : a)) }));
+  /** Edits a record's role name, job URL and CV name (the CV name lives in the session). */
+  const patchApp = (id: string, patch: { label?: string; url?: string; cvName?: string }) =>
+    setStore((st) => ({
+      ...st,
+      apps: st.apps.map((a) => {
+        if (a.id !== id) return a;
+        const { cvName, ...rest } = patch;
+        const session = cvName !== undefined ? { ...a.session, cvName: cvName || undefined } : a.session;
+        return { ...a, ...rest, session, updatedAt: Date.now() };
+      }),
+    }));
   const busy = generating || refining;
 
   function openApp(id: string) {
@@ -146,17 +155,6 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
       }
       return { ...st, apps, activeId: st.activeId === id ? apps[0].id : st.activeId };
     });
-  }
-  /** New CV uploaded from the overview: replace the profile and open at the profile step to review it. */
-  function uploadCvFor(id: string, profile: CandidateProfile) {
-    setStore((st) => ({
-      ...st,
-      activeId: id,
-      view: "work",
-      apps: st.apps.map((a) =>
-        a.id === id ? { ...a, updatedAt: Date.now(), session: { ...a.session, profile, step: 1 } } : a,
-      ),
-    }));
   }
 
   const update = (patch: Partial<Session>) => setSession((s) => ({ ...s, ...patch }));
@@ -533,10 +531,9 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
           <Overview
             apps={store.apps}
             onOpen={openApp}
-            onNew={createApp}
+            onNew={() => createApp()}
             onDelete={deleteApp}
             onEdit={patchApp}
-            onUploadCv={uploadCvFor}
           />
         )}
 
@@ -625,15 +622,19 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
                   onClear={() => update({ chat: [] })}
                 />
               </div>
-              <Card title="ATS keyword coverage">
-                <div className="flex flex-col gap-2">
-                  <TagList label="Matched" items={liveKeywords ? liveKeywords.matched : cv.atsKeywordCoverage.matched} tone="green" />
-                  <TagList label="Missing (consider adding if true)" items={liveKeywords ? liveKeywords.missing : cv.atsKeywordCoverage.missing} tone="amber" />
-                </div>
-              </Card>
             </aside>
 
             <section className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Button variant="secondary" disabled={busy} onClick={() => pushVersion(cv)} title="Adds a restore point to this CV's history">
+                  Save version
+                </Button>
+                <Button variant="secondary" onClick={() => exportAs("docx")}>
+                  Download Word
+                </Button>
+                <Button onClick={() => exportAs("pdf")}>Download PDF</Button>
+              </div>
+
               <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,.06)]">
                 <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">CV</span>
                 {listCvs(session).map((c) => (
@@ -727,10 +728,6 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
                 <Button variant="secondary" onClick={() => exportAs("text")}>
                   Copy text
                 </Button>
-                <Button variant="secondary" onClick={() => exportAs("docx")}>
-                  Download DOCX
-                </Button>
-                <Button onClick={() => exportAs("pdf")}>Download PDF</Button>
               </div>
 
               {cleanProfile(session.profile).experience.length !== cv.experience.length && (
@@ -773,18 +770,59 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
               )}
 
               {session.jd && (
-                <Card
-                  title="CV score"
-                  actions={
-                    <Button variant="secondary" disabled={scoring} onClick={() => scoreCv()}>
-                      {scoring ? "Scoring…" : liveScoreAfter ? "Re-score" : "Score this CV"}
+                <Card>
+                  <div className="flex flex-wrap items-center gap-5">
+                    <Button onClick={() => scoreCv()} disabled={scoring} className="px-6 py-3 text-base">
+                      {scoring ? "Scoring…" : liveScoreAfter ? "Refresh CV score" : "CV score"}
                     </Button>
-                  }
-                >
-                  {liveScoreAfter ? (
-                    <ScoreView report={liveScoreAfter} before={session.scoreBefore} />
-                  ) : (
-                    <p className="text-sm text-slate-500">Score this CV against the job description.</p>
+                    {liveScoreAfter ? (
+                      <>
+                        <ScoreBadge label="JD match" score={liveScoreAfter.jdMatch} size={76} />
+                        <ScoreBadge label="CV overall" score={liveScoreAfter.overall} size={76} />
+                        <p className="min-w-[180px] flex-1 text-sm text-slate-700">{liveScoreAfter.verdict}</p>
+                      </>
+                    ) : (
+                      <p className="text-sm text-slate-500">Score this CV against the job description to see your JD match and checklist.</p>
+                    )}
+                  </div>
+
+                  <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
+                    <TagList label={`Keywords met (${liveKeywords?.matched.length ?? 0})`} items={liveKeywords?.matched ?? []} tone="green" />
+                    <TagList label={`Keywords missing (${liveKeywords?.missing.length ?? 0})`} items={liveKeywords?.missing ?? []} tone="amber" />
+                  </div>
+
+                  {liveScoreAfter?.checks && liveScoreAfter.checks.length > 0 && (
+                    <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
+                      <div>
+                        <p className="mb-1 text-xs font-medium text-slate-500">
+                          Checklist passed ({liveScoreAfter.checks.filter((c) => c.pass).length})
+                        </p>
+                        <ul className="flex flex-col gap-1 text-xs text-slate-800">
+                          {liveScoreAfter.checks.filter((c) => c.pass).map((c, i) => (
+                            <li key={i}><span className="text-green-600">✓</span> {c.label}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div>
+                        <p className="mb-1 text-xs font-medium text-slate-500">
+                          Checklist failed ({liveScoreAfter.checks.filter((c) => !c.pass).length})
+                        </p>
+                        <ul className="flex flex-col gap-1 text-xs text-slate-800">
+                          {liveScoreAfter.checks.filter((c) => !c.pass).map((c, i) => (
+                            <li key={i}><span className="text-red-500">✗</span> {c.label}<span className="text-slate-400"> · {c.detail}</span></li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
+
+                  {liveScoreAfter && (
+                    <details className="mt-5 rounded-2xl border border-slate-200 px-4 py-3">
+                      <summary className="cursor-pointer text-sm font-medium text-slate-700">Full breakdown</summary>
+                      <div className="mt-4">
+                        <ScoreView report={liveScoreAfter} before={session.scoreBefore} />
+                      </div>
+                    </details>
                   )}
                 </Card>
               )}
