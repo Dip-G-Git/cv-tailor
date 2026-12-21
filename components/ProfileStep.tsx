@@ -63,7 +63,7 @@ export function ProfileStep({ profile, onChange, onNext, initialTab = "upload" }
 
       {tab === "upload" && (
         <Card>
-          <label className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed border-slate-300 p-8 text-center hover:border-indigo-400">
+          <label className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed border-slate-300 p-8 text-center hover:border-green-400">
             {busy ? (
               <span className="flex items-center gap-2 text-sm text-slate-600">
                 <Spinner /> Reading your CV…

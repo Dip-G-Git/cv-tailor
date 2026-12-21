@@ -37,7 +37,7 @@ export function SectionShell({
   return (
     <div
       className={`group/section relative -mx-3 rounded-md px-3 py-1 transition-colors ${
-        mode ? "bg-indigo-50/60 ring-1 ring-indigo-200" : "hover:bg-slate-50"
+        mode ? "bg-green-50/60 ring-1 ring-green-200" : "hover:bg-slate-50"
       }`}
     >
       <div
@@ -73,7 +73,7 @@ function ToolbarButton({ active, onClick, children }: { active: boolean; onClick
       type="button"
       onClick={onClick}
       className={`rounded px-2 py-0.5 text-[11px] font-medium ${
-        active ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-100"
+        active ? "bg-green-600 text-white" : "text-slate-600 hover:bg-slate-100"
       }`}
     >
       {children}

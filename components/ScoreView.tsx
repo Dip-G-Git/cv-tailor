@@ -71,7 +71,7 @@ export function ScoreView({ report, before }: { report: ScoreReport; before?: Sc
                 </span>
               </div>
               <div className="h-2 rounded bg-slate-100">
-                <div className="h-2 rounded bg-indigo-500" style={{ width: `${c.score}%` }} />
+                <div className="h-2 rounded bg-green-500" style={{ width: `${c.score}%` }} />
               </div>
               <p className="mt-0.5 text-xs text-slate-400">{c.note}</p>
             </div>

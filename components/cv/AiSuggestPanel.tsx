@@ -73,9 +73,9 @@ export function AiSuggestPanel({ target, cv, context, onApply, onClose }: Props)
   }
 
   return (
-    <div className="mt-2 mb-1 rounded-md border border-indigo-200 bg-white p-3 text-sm shadow-sm print:hidden">
+    <div className="mt-2 mb-1 rounded-md border border-green-200 bg-white p-3 text-sm shadow-sm print:hidden">
       <div className="mb-2 flex items-center justify-between">
-        <p className="text-xs font-semibold text-indigo-700">✨ AI suggestions for this section</p>
+        <p className="text-xs font-semibold text-green-700">✨ AI suggestions for this section</p>
         <button type="button" onClick={onClose} className="text-xs text-slate-400 hover:text-slate-600" aria-label="Close">
           ✕
         </button>
@@ -88,7 +88,7 @@ export function AiSuggestPanel({ target, cv, context, onApply, onClose }: Props)
             type="button"
             disabled={busy}
             onClick={() => ask(q)}
-            className="rounded-full border border-slate-200 px-2.5 py-1 text-xs text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 disabled:opacity-50"
+            className="rounded-full border border-slate-200 px-2.5 py-1 text-xs text-slate-700 hover:border-green-300 hover:bg-green-50 disabled:opacity-50"
           >
             {q}
           </button>
