@@ -10,18 +10,24 @@ export type ProfileDetails = { displayName: string; phone: string; location: str
 
 const PROFILE_KEY = "cv-tailor-account-v1";
 
-export function loadProfileDetails(user: AccountUser): ProfileDetails {
-  let saved: Partial<ProfileDetails> = {};
-  try {
-    saved = JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}");
-  } catch {
-    saved = {};
-  }
-  return { displayName: user.name ?? "", phone: "", location: "", linkedin: "", ...saved };
+/** Empty profile details; the name defaults to the Google account name. */
+export function defaultProfileDetails(user: AccountUser): ProfileDetails {
+  return { displayName: user.name ?? "", phone: "", location: "", linkedin: "" };
 }
 
-export function saveProfileDetails(d: ProfileDetails): void {
-  localStorage.setItem(PROFILE_KEY, JSON.stringify(d));
+/** Details saved in this browser by the earlier version. They are moved to the account once. */
+export function readLocalProfileDetails(): ProfileDetails | null {
+  try {
+    const raw = localStorage.getItem(PROFILE_KEY);
+    if (!raw) return null;
+    return { displayName: "", phone: "", location: "", linkedin: "", ...JSON.parse(raw) };
+  } catch {
+    return null;
+  }
+}
+
+export function clearLocalProfileDetails(): void {
+  localStorage.removeItem(PROFILE_KEY);
 }
 
 function initials(user: AccountUser): string {
@@ -214,7 +220,7 @@ export function ProfilePage({
           </dl>
         )}
         <p className="mt-4 text-xs text-slate-400">
-          These details are saved in this browser. Each CV keeps its own profile for the job it is written for.
+          Saved to your account, so they follow you to other devices. Each CV keeps its own profile for the job it is written for.
         </p>
       </Card>
 
