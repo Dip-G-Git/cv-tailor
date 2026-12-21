@@ -18,6 +18,7 @@ import {
   type Session,
   type Store,
 } from "@/lib/applications";
+import { APP_NAME } from "@/lib/brand";
 import { describeLayoutChange, resolveLayout, TAILORED_MAX_PAGES, tighteningSteps, withLayout } from "@/lib/layout";
 import { postJson } from "@/lib/client/api";
 import { clearLocalApps, deleteApp as deleteAppRemote, fetchApps, loadUi, localApps, putApp, saveUi } from "@/lib/client/sync";
@@ -524,7 +525,7 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-green-600 text-sm font-bold text-white">
               CV
             </span>
-            <h1 className="text-base font-bold tracking-tight text-slate-900">CV Tailor</h1>
+            <h1 className="text-base font-bold tracking-tight text-slate-900">{APP_NAME}</h1>
             {saveError && (
               <span className="ml-2 rounded bg-red-50 px-2 py-0.5 text-xs text-red-700" role="alert">
                 Not saved: {saveError} Retrying on next change.
