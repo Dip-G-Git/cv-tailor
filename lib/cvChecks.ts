@@ -14,6 +14,13 @@ export const CATEGORY_WEIGHTS: Record<string, number> = {
 
 const WEAK_STARTS = /^(responsible for|worked on|worked with|helped|assisted|duties|tasked with|involved in|participated in|handled|various|did)\b/i;
 const FIRST_PERSON = /\b(i|my|me|myself)\b/i;
+/** Big or fancy words that make a CV harder to read. Plain words are used instead ("used", "built", "led"). */
+export const JARGON = [
+  "leverage", "leveraged", "leveraging", "spearheaded", "spearhead", "utilize", "utilized", "utilise", "utilised",
+  "synergy", "holistic", "paradigm", "robust", "seamless", "seamlessly", "cutting-edge", "best-in-class",
+  "transformative", "impactful", "innovative", "architected", "facilitated", "endeavor", "myriad", "game-changer",
+];
+
 export const CLICHES = [
   "team player", "hard-working", "hardworking", "go-getter", "results-driven", "results-oriented", "detail-oriented",
   "self-motivated", "think outside the box", "synergy", "dynamic", "passionate", "proven track record", "go to person",
@@ -132,6 +139,8 @@ export function runChecks(cv: TailoredCV, jd: JDProfile): CheckResult[] {
   add("Language & clarity", "No first-person pronouns", ![cv.summary, ...bullets].some((t) => FIRST_PERSON.test(t)), "Use implied subject");
   const clich = CLICHES.filter((c) => text.includes(c));
   add("Language & clarity", "No buzzwords/clichés", clich.length === 0, clich.length ? clich.join(", ") : "None found");
+  const jargon = JARGON.filter((j) => termPresent(text, j));
+  add("Language & clarity", "Plain English: no jargon or fancy words", jargon.length === 0, jargon.length ? `Replace: ${jargon.join(", ")}` : "None found");
   return out;
 }
 
