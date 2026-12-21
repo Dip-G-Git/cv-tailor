@@ -429,6 +429,7 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
   }
 
   // Full-screen loader while the app works on the CV, so nothing changes under the user mid-request.
+  const profileReady = Boolean(session.profile.personal.name.trim() && cleanProfile(session.profile).experience.length > 0);
   const loaderText = generating
     ? "Creating your tailored CV…"
     : refining
@@ -582,14 +583,39 @@ export function CvTailorApp({ user, signOutAction }: { user: AccountUser; signOu
         )}
 
         {store.view === "work" && session.step === 1 && (
-          <div className="mx-auto max-w-4xl">
+          // Screen 1: profile (upload or enter), job description, scores and one centred create button.
+          <div className="mx-auto flex max-w-4xl flex-col gap-8">
             <ProfileStep
               key={activeApp?.id}
               initialTab={session.profileMode}
               profile={session.profile}
               onChange={(profile) => update({ profile })}
               onNext={() => goToStep(2)}
+              hideNext
             />
+            <JdStep
+              jdRaw={session.jdRaw}
+              jd={session.jd}
+              onChange={(jdRaw, jd) => update({ jdRaw, jd })}
+              onBack={() => goToStep(1)}
+              onGenerate={() => generate()}
+              generating={generating}
+              profile={cleanProfile(session.profile)}
+              scoreBefore={session.scoreBefore}
+              onScoreBefore={(scoreBefore) => update({ scoreBefore })}
+              hideNav
+            />
+            <div className="flex flex-col items-center gap-2 pb-8">
+              <Button
+                onClick={() => generate()}
+                disabled={!session.jd || generating || !profileReady}
+                className="px-8 py-3 text-base"
+              >
+                {generating ? "Creating your CV…" : "Create CV"}
+              </Button>
+              {!profileReady && <p className="text-xs text-slate-400">Add your name and at least one work experience entry first.</p>}
+              {!session.jd && profileReady && <p className="text-xs text-slate-400">Fetch or paste the job description to continue.</p>}
+            </div>
           </div>
         )}
 
